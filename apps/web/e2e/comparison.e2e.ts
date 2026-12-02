@@ -65,3 +65,27 @@ test("Space on the focused pad switches exactly once", async ({ page }) => {
   await page.keyboard.press("Space");
   await expect(pad).toHaveAccessibleName(/^Playing A\./);
 });
+
+test("a scripted listener reaches the result screen", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  const pad = page.getByTestId("pad");
+  const result = page.getByTestId("result");
+  const preferA = page.getByRole("button", { name: "A", exact: true });
+
+  const number = page.getByTestId("comparison-number");
+  for (let i = 0; i < 30; i++) {
+    await expect(number.filter({ hasText: `Comparison ${i + 1}` }).or(result)).toBeVisible();
+    if (await result.isVisible()) break;
+    await pad.click();
+    await expect(preferA).toBeEnabled();
+    await preferA.click();
+  }
+
+  await expect(result).toBeVisible();
+  await expect(result.getByRole("heading")).toHaveText(
+    /Your tuning has settled|maximum of 30 Comparisons/,
+  );
+  await expect(result.getByRole("row", { name: /Bass/ })).toBeVisible();
+});

@@ -1,4 +1,5 @@
 import { ComparisonScreen } from "./ComparisonScreen";
+import { ResultScreen } from "./ResultScreen";
 import { useSession } from "./useSession";
 
 export function App() {
@@ -6,15 +7,8 @@ export function App() {
 
   if (session.phase === "comparing") return <ComparisonScreen session={session} />;
 
-  if (session.phase === "capped") {
-    return (
-      <main className="screen center">
-        <div className="card" role="status">
-          <h2>That's {session.history.length} Comparisons</h2>
-          <p>Calibration stops here. Your Profile and Session Report are coming soon.</p>
-        </div>
-      </main>
-    );
+  if (session.phase === "converged" && session.result) {
+    return <ResultScreen result={session.result} />;
   }
 
   if (session.phase === "error") {

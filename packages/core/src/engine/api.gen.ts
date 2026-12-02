@@ -73,16 +73,23 @@ export interface components {
              */
             trebleDb: number;
         };
-        /** ComparisonResponse */
+        /**
+         * ComparisonResponse
+         * @description The next pair to play. Echo `incumbent` and `expectedImprovement` in its history entry.
+         */
         ComparisonResponse: {
             a: components["schemas"]["Candidate"];
             b: components["schemas"]["Candidate"];
+            /**
+             * Expectedimprovement
+             * @description g: best challenger's expected improvement over the incumbent
+             */
+            expectedImprovement?: number | null;
             /** @description Posterior-mean best Candidate; null during warm-up */
             incumbent?: components["schemas"]["Candidate"] | null;
             /**
-             * Kind
-             * @default comparison
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             kind: "comparison";
             /**
@@ -90,6 +97,30 @@ export interface components {
              * @description Index of the history entry this pair repeats, swapped
              */
             repeatOf?: number | null;
+        };
+        /** ConvergedResponse */
+        ConvergedResponse: {
+            /** Comparisons */
+            comparisons: number;
+            /**
+             * Consistency
+             * @description Agreement rate on repeated pairs; null if none
+             */
+            consistency?: number | null;
+            /** @description Null only if the model could not be fitted */
+            insights?: components["schemas"]["ProfileInsights"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "converged";
+            /** @description The Personal Layer: the posterior-mean argmax */
+            profile: components["schemas"]["Candidate"];
+            /**
+             * Stopreason
+             * @enum {string}
+             */
+            stopReason: "converged" | "cap";
         };
         /** EngineConfig */
         EngineConfig: {
@@ -112,7 +143,11 @@ export interface components {
              */
             status: "ok";
         };
-        /** HistoryEntry */
+        /**
+         * HistoryEntry
+         * @description An answered Comparison. `incumbent` and `expectedImprovement` echo the response that
+         *     proposed this pair, so the stateless engine can apply the stopping rule (ADR-0008).
+         */
         HistoryEntry: {
             a: components["schemas"]["Candidate"];
             /**
@@ -121,6 +156,9 @@ export interface components {
              */
             answer: "a" | "b" | "inaudible";
             b: components["schemas"]["Candidate"];
+            /** Expectedimprovement */
+            expectedImprovement?: number | null;
+            incumbent?: components["schemas"]["Candidate"] | null;
         };
         /** NextRequest */
         NextRequest: {
@@ -134,6 +172,27 @@ export interface components {
             engineVersion: string;
             /** History */
             history: components["schemas"]["HistoryEntry"][];
+        };
+        /** ParameterInsight */
+        ParameterInsight: {
+            /**
+             * Confidence
+             * @description Probability the Profile value beats a 1-JND change
+             */
+            confidence: number;
+            /**
+             * Lengthscalejnd
+             * @description Learned ARD lengthscale in JNDs; large means changes mattered little
+             */
+            lengthscaleJnd: number;
+        };
+        /** ProfileInsights */
+        ProfileInsights: {
+            balanceDb: components["schemas"]["ParameterInsight"];
+            bassDb: components["schemas"]["ParameterInsight"];
+            presenceDb: components["schemas"]["ParameterInsight"];
+            presenceHz: components["schemas"]["ParameterInsight"];
+            trebleDb: components["schemas"]["ParameterInsight"];
         };
     };
     responses: never;
@@ -183,7 +242,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ComparisonResponse"];
+                    "application/json": components["schemas"]["ComparisonResponse"] | components["schemas"]["ConvergedResponse"];
                 };
             };
             /** @description Unknown engineVersion */

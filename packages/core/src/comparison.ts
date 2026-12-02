@@ -25,9 +25,5 @@ export function canAnswer(s: ComparisonState): boolean {
   return s.heard.a && s.heard.b;
 }
 
-/** Calibration never runs past this many Comparisons (ADR-0008). */
+/** Calibration never runs past this many Comparisons (ADR-0008); the engine enforces it. */
 export const COMPARISON_CAP = 30;
-
-export function reachedCap(answered: number): boolean {
-  return answered >= COMPARISON_CAP;
-}

@@ -81,7 +81,7 @@ def test_gp_pairs_respect_ranges_and_separation(client: TestClient, pairing: str
 
 
 def test_incumbent_mode_plays_the_incumbent(client: TestClient) -> None:
-    _, body = session(client, bowl_listener, 8, {"pairing": "incumbent"})
+    _, body = session(client, bowl_listener, 9, {"pairing": "incumbent"})  # 8 is a repeat
     assert body["incumbent"] in (body["a"], body["b"])
 
 

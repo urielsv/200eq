@@ -1,12 +1,13 @@
 import {
   type Answer,
+  answerEntry,
+  type Comparison,
   type ComparisonState,
+  type Converged,
   canAnswer,
   EngineError,
   type HistoryEntry,
-  type NextResponse,
   newComparison,
-  reachedCap,
   type Side,
   select as selectSide,
 } from "@200eq/core";
@@ -15,11 +16,12 @@ import { renderDemoLoop } from "./audio/demo-loop";
 import { AbPlayer } from "./audio/player";
 import { engine } from "./engine";
 
-export type Phase = "idle" | "starting" | "comparing" | "capped" | "error";
+export type Phase = "idle" | "starting" | "comparing" | "converged" | "error";
 
 export interface Session {
   phase: Phase;
-  pair: NextResponse | null;
+  pair: Comparison | null;
+  result: Converged | null;
   listening: ComparisonState;
   history: HistoryEntry[];
   waiting: boolean;
@@ -45,7 +47,8 @@ export function useSession(): Session {
   const player = useRef<AbPlayer | null>(null);
   const version = useRef<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [pair, setPair] = useState<NextResponse | null>(null);
+  const [pair, setPair] = useState<Comparison | null>(null);
+  const [result, setResult] = useState<Converged | null>(null);
   const [listening, setListening] = useState<ComparisonState>(newComparison);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [waiting, setWaiting] = useState(false);
@@ -61,21 +64,23 @@ export function useSession(): Session {
 
   const fetchNext = useCallback(
     async (h: HistoryEntry[]) => {
-      if (reachedCap(h.length)) {
-        setHistory(h);
-        setPhase("capped");
-        return;
-      }
       setWaiting(true);
       try {
         if (version.current === null) version.current = (await engine.health()).engineVersion;
         const next = await engine.next(version.current, h);
+        setHistory(h);
+        setError(null);
+        if (next.kind === "converged") {
+          setResult(next);
+          setPhase("converged");
+          void player.current?.close();
+          player.current = null;
+          return;
+        }
         player.current?.loadPair(next.a, next.b);
         setPair(next);
-        setHistory(h);
         setListening(newComparison());
         setPhase("comparing");
-        setError(null);
       } catch (err) {
         fail(err);
       } finally {
@@ -124,7 +129,7 @@ export function useSession(): Session {
   const answer = useCallback(
     async (a: Answer) => {
       if (!pair || waiting || !canAnswer(listening)) return;
-      await fetchNext([...history, { a: pair.a, b: pair.b, answer: a }]);
+      await fetchNext([...history, answerEntry(pair, a)]);
     },
     [pair, waiting, listening, history, fetchNext],
   );
@@ -136,5 +141,18 @@ export function useSession(): Session {
     await fetchNext(h);
   }, [history, fetchNext, start]);
 
-  return { phase, pair, listening, history, waiting, error, start, select, toggle, answer, retry };
+  return {
+    phase,
+    pair,
+    result,
+    listening,
+    history,
+    waiting,
+    error,
+    start,
+    select,
+    toggle,
+    answer,
+    retry,
+  };
 }
