@@ -35,9 +35,17 @@ class HistoryEntry(ApiModel):
     answer: Answer
 
 
+class EngineConfig(ApiModel):
+    pairing: Literal["free", "incumbent"] = Field(
+        default="free",
+        description="free: EUBO over both Candidates; incumbent: incumbent vs EUBO challenger",
+    )
+
+
 class NextRequest(ApiModel):
     engine_version: str
     history: Annotated[list[HistoryEntry], Field(max_length=MAX_HISTORY)]
+    config: EngineConfig = EngineConfig()
 
 
 class ComparisonResponse(ApiModel):
@@ -46,6 +54,9 @@ class ComparisonResponse(ApiModel):
     b: Candidate
     repeat_of: int | None = Field(
         default=None, description="Index of the history entry this pair repeats, swapped"
+    )
+    incumbent: Candidate | None = Field(
+        default=None, description="Posterior-mean best Candidate; null during warm-up"
     )
 
 

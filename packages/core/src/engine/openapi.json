@@ -60,6 +60,17 @@
           "b": {
             "$ref": "#/components/schemas/Candidate"
           },
+          "incumbent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Candidate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Posterior-mean best Candidate; null during warm-up"
+          },
           "kind": {
             "const": "comparison",
             "default": "comparison",
@@ -84,6 +95,23 @@
           "b"
         ],
         "title": "ComparisonResponse",
+        "type": "object"
+      },
+      "EngineConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "pairing": {
+            "default": "free",
+            "description": "free: EUBO over both Candidates; incumbent: incumbent vs EUBO challenger",
+            "enum": [
+              "free",
+              "incumbent"
+            ],
+            "title": "Pairing",
+            "type": "string"
+          }
+        },
+        "title": "EngineConfig",
         "type": "object"
       },
       "Health": {
@@ -136,6 +164,12 @@
       "NextRequest": {
         "additionalProperties": false,
         "properties": {
+          "config": {
+            "$ref": "#/components/schemas/EngineConfig",
+            "default": {
+              "pairing": "free"
+            }
+          },
           "engineVersion": {
             "title": "Engineversion",
             "type": "string"
@@ -160,7 +194,7 @@
   },
   "info": {
     "title": "200eq engine",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {

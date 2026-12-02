@@ -10,10 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from engine import problems
 from engine.models import ComparisonResponse, Health, NextRequest
+from engine.policy import next_comparison as choose_next
 from engine.problems import PROBLEM_JSON, ProblemError
-from engine.sampler import next_pair
 
-ENGINE_VERSION = "0.1.0"
+ENGINE_VERSION = "0.2.0"
 DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 
 _PROBLEM: dict[str, Any] = {"content": {PROBLEM_JSON: {}}}
@@ -47,7 +47,6 @@ def create_app() -> FastAPI:
                 "/problems/engine-version-mismatch",
                 engineVersion=ENGINE_VERSION,
             )
-        a, b = next_pair(req.history)
-        return ComparisonResponse(a=a, b=b)
+        return choose_next(req)
 
     return app

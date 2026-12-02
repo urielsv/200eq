@@ -77,6 +77,8 @@ export interface components {
         ComparisonResponse: {
             a: components["schemas"]["Candidate"];
             b: components["schemas"]["Candidate"];
+            /** @description Posterior-mean best Candidate; null during warm-up */
+            incumbent?: components["schemas"]["Candidate"] | null;
             /**
              * Kind
              * @default comparison
@@ -88,6 +90,16 @@ export interface components {
              * @description Index of the history entry this pair repeats, swapped
              */
             repeatOf?: number | null;
+        };
+        /** EngineConfig */
+        EngineConfig: {
+            /**
+             * Pairing
+             * @description free: EUBO over both Candidates; incumbent: incumbent vs EUBO challenger
+             * @default free
+             * @enum {string}
+             */
+            pairing: "free" | "incumbent";
         };
         /** Health */
         Health: {
@@ -112,6 +124,12 @@ export interface components {
         };
         /** NextRequest */
         NextRequest: {
+            /**
+             * @default {
+             *       "pairing": "free"
+             *     }
+             */
+            config: components["schemas"]["EngineConfig"];
             /** Engineversion */
             engineVersion: string;
             /** History */
