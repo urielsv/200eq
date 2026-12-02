@@ -24,6 +24,8 @@ jobs:
       - run: pnpm -r typecheck
       - run: pnpm -r test
       - run: pnpm --filter @200eq/web build
+      - name: Generated engine types are up to date
+        run: pnpm --filter @200eq/core gen:api && git diff --exit-code packages/core/src/engine
 
   python:
     runs-on: ubuntu-latest
@@ -37,6 +39,28 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pyright
       - run: uv run pytest
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --all-packages --locked
+      - run: pnpm --filter @200eq/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @200eq/web e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: apps/web/test-results
 
   commits:
     if: github.event_name == 'pull_request'

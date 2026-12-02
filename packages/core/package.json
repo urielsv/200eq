@@ -8,9 +8,11 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:api": "openapi-typescript src/engine/openapi.json -o src/engine/api.gen.ts"
   },
   "devDependencies": {
+    "openapi-typescript": "^7.13.0",
     "vitest": "5.1.2"
   }
 }
