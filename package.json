@@ -10,7 +10,8 @@
     "check:ts": "biome check . && pnpm -r typecheck && pnpm -r test",
     "check:py": "uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest",
     "fix": "biome check --write . && uv run ruff check --fix . && uv run ruff format .",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "gen:api": "uv run python -m engine.openapi > packages/core/src/engine/openapi.json && pnpm --filter @200eq/core gen:api"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

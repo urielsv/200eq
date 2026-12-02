@@ -3,7 +3,13 @@ name = "engine"
 version = "0.0.0"
 description = "200eq preference engine (stateless HTTP service)."
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "fastapi>=0.165.0",
+    "numpy>=2.5.5",
+    "pydantic>=2.14.4",
+    "scipy>=1.18.1",
+    "uvicorn[standard]>=0.55.0",
+]
 
 [build-system]
 requires = ["hatchling"]

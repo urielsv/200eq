@@ -7,7 +7,14 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/coverage", "!prototypes"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/coverage",
+      "!prototypes",
+      "!**/*.gen.ts",
+      "!packages/core/src/engine/openapi.json"
+    ]
   },
   "formatter": {
     "enabled": true,
