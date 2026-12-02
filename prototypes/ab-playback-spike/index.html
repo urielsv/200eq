@@ -1,0 +1,618 @@
+<title>A/B Playback Spike</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- PROTOTYPE: throwaway. Answers wayfinder ticket "A/B playback feasibility spike" (urielsv/200eq#8). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow column of numbered test steps, like a bench test sheet; A is teal, B is amber throughout. */
+:root {
+  --bg: #f2f4f3;
+  --panel: #ffffff;
+  --fg: #17201d;
+  --muted: #5b6863;
+  --line: #d5dcd9;
+  --a: #0f7d76;
+  --b: #b8650a;
+  --ok: #2f7d32;
+  --bad: #b3261e;
+  --warn-bg: #fff4d6;
+  --warn-fg: #6b4a00;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111715; --panel: #18201d; --fg: #e4ebe8; --muted: #93a19b; --line: #2b3632;
+    --a: #3cc2b8; --b: #f0a24a; --ok: #6cc070; --bad: #ff8a80; --warn-bg: #3a2f12; --warn-fg: #f3d98e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111715; --panel: #18201d; --fg: #e4ebe8; --muted: #93a19b; --line: #2b3632;
+  --a: #3cc2b8; --b: #f0a24a; --ok: #6cc070; --bad: #ff8a80; --warn-bg: #3a2f12; --warn-fg: #f3d98e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 64px;
+}
+main { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-size: 1.6rem; margin: 0; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 1.05rem; margin: 0; font-weight: 600; display: flex; gap: 10px; align-items: baseline; }
+h2 .n { font-family: var(--font-data); color: var(--muted); font-weight: 400; }
+p { margin: 0; max-width: 65ch; }
+.muted { color: var(--muted); }
+.tag { display: inline-block; font-family: var(--font-data); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--warn-fg); background: var(--warn-bg); padding: 2px 8px; border-radius: 4px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, select, .file {
+  font: inherit; font-size: 0.95rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+  border-radius: 8px; padding: 9px 14px; cursor: pointer; min-height: 44px;
+}
+button:hover:not(:disabled), .file:hover { border-color: var(--muted); }
+button:focus-visible, select:focus-visible, .file:focus-within { outline: 2px solid var(--a); outline-offset: 2px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.file { position: relative; display: inline-flex; align-items: center; }
+.ab { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ab button { min-height: 88px; font-size: 1.8rem; font-weight: 600; font-family: var(--font-data); border-width: 2px; }
+.ab button[data-c="A"] { color: var(--a); }
+.ab button[data-c="B"] { color: var(--b); }
+.ab button.on[data-c="A"] { background: var(--a); color: var(--panel); border-color: var(--a); }
+.ab button.on[data-c="B"] { background: var(--b); color: var(--panel); border-color: var(--b); }
+.params { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-family: var(--font-data); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.params div { border-left: 3px solid var(--line); padding-left: 8px; min-width: 0; }
+.params div.a { border-color: var(--a); }
+.params div.b { border-color: var(--b); }
+canvas { width: 100%; height: 180px; display: block; border-radius: 6px; background: var(--bg); }
+label.inline { display: inline-flex; align-items: center; gap: 8px; font-size: 0.92rem; }
+.status { font-family: var(--font-data); font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; font-family: var(--font-data); font-size: 0.78rem; font-variant-numeric: tabular-nums; width: 100%; }
+th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 500; }
+.verdict { font-family: var(--font-data); font-weight: 500; }
+.verdict.pass { color: var(--ok); }
+.verdict.fail { color: var(--bad); }
+.check { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding-block: 8px; }
+.check:last-child { border-bottom: 0; }
+.check span { flex: 1 1 220px; min-width: 0; }
+.check .opts { display: flex; gap: 6px; }
+.check .opts button { min-height: 38px; padding: 6px 12px; font-size: 0.85rem; }
+.check .opts button.sel[data-v="clean"] { background: var(--ok); color: var(--panel); border-color: var(--ok); }
+.check .opts button.sel[data-v="issue"] { background: var(--bad); color: var(--panel); border-color: var(--bad); }
+textarea { width: 100%; min-height: 220px; font-family: var(--font-data); font-size: 0.75rem; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.note { background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px; padding: 10px 12px; font-size: 0.88rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <span class="tag">Prototype · throwaway</span>
+    <h1>A/B Playback Spike</h1>
+    <p class="muted">Checks whether this browser can do what 200eq's Comparisons need: a gapless loop, two EQ chains on one synced source, click-free A/B switching, our filter formulas matching Web Audio, and loudness matching accurate to ±0.5 LU. Run it on every phone and browser you have, then copy the report at the bottom into the ticket.</p>
+  </header>
+
+  <section>
+    <h2><span class="n">1</span> Audio source</h2>
+    <p class="muted">Start with the built-in demo loop, or load a track of your own (FLAC, WAV, MP3, AAC). A 10-second section from about a quarter of the way in gets looped. The file stays on your device.</p>
+    <div class="row">
+      <button id="btn-demo" class="primary">Use demo loop</button>
+      <label class="file" for="file-in">Load a track…<input id="file-in" type="file" accept="audio/*"></label>
+    </div>
+    <div id="src-status" class="status">No audio loaded yet.</div>
+    <div class="note" id="ios-note" hidden>On iPhone, Web Audio stays silent while the ring/silent switch is set to silent. Turn it to ring for this test, and record what you hear in the checklist.</div>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span> Listen</h2>
+    <div class="row">
+      <button id="btn-play" disabled>Play</button>
+      <button id="btn-pair" disabled>New random pair</button>
+      <button id="btn-obvious" disabled>Obvious pair</button>
+      <label class="inline" for="xf">Switch fade
+        <select id="xf">
+          <option value="0">0 ms (hard)</option>
+          <option value="5">5 ms</option>
+          <option value="10" selected>10 ms</option>
+          <option value="20">20 ms</option>
+        </select>
+      </label>
+      <label class="inline" for="match"><input type="checkbox" id="match" checked> Loudness matching</label>
+    </div>
+    <div class="ab">
+      <button data-c="A" id="btn-a" class="on" disabled>A</button>
+      <button data-c="B" id="btn-b" disabled>B</button>
+    </div>
+    <p class="muted" style="font-size:0.85rem">Keyboard: A and B keys, or Space to toggle.</p>
+    <div class="params">
+      <div class="a" id="params-a"></div>
+      <div class="b" id="params-b"></div>
+    </div>
+    <canvas id="plot" width="1200" height="360" aria-label="Frequency response of candidates A and B, left channel"></canvas>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span> Automated checks</h2>
+    <p class="muted">Filter check: compares our Audio EQ Cookbook formulas against this browser's built-in filters. Loudness check: for random pairs, predicts the loudness change from the clip's spectrum, compensates it, then renders both candidates offline and measures them with ITU-R BS.1770 gating.</p>
+    <div class="row">
+      <button id="btn-coef" disabled>Run filter check</button>
+      <button id="btn-loud" disabled>Run loudness check (12 pairs)</button>
+    </div>
+    <div id="coef-out" class="status"></div>
+    <div id="loud-out" class="status"></div>
+    <div class="table-wrap"><table id="loud-table" hidden>
+      <thead><tr><th>Pair</th><th>Raw ΔLU</th><th>Predicted A</th><th>Predicted B</th><th>Residual ΔLU</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span> Listening checklist</h2>
+    <p class="muted">Use the Listen controls above. Mark each item after you've tried it.</p>
+    <div id="checklist"></div>
+  </section>
+
+  <section>
+    <h2><span class="n">5</span> Report</h2>
+    <p class="muted">Updates as you go. Copy it and paste it as a comment on the ticket, one report per device and browser.</p>
+    <div class="row"><button id="btn-copy">Copy report</button><span id="copy-status" class="status"></span></div>
+    <textarea id="report" readonly aria-label="Report"></textarea>
+  </section>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const HEADROOM_DB = -9;
+  const LOOP_SECONDS = 10;
+  const BASS_HZ = 105, TREBLE_HZ = 9000, PRESENCE_Q = 1.0;
+
+  let ctx = null, region = null, regionName = "", spectrum = null;
+  let source = null, chains = null, active = "A", pair = null;
+  const results = { coef: null, loud: null, checks: {} };
+
+  // ---------- Biquads (RBJ Audio EQ Cookbook) ----------
+  function shelfCoefs(type, fs, f0, gainDb, Q) {
+    const A = Math.pow(10, gainDb / 40), w0 = 2 * Math.PI * f0 / fs;
+    const cs = Math.cos(w0), al = Math.sin(w0) / (2 * Q), sA = 2 * Math.sqrt(A) * al;
+    let b0, b1, b2, a0, a1, a2;
+    if (type === "lowshelf") {
+      b0 = A * ((A + 1) - (A - 1) * cs + sA); b1 = 2 * A * ((A - 1) - (A + 1) * cs); b2 = A * ((A + 1) - (A - 1) * cs - sA);
+      a0 = (A + 1) + (A - 1) * cs + sA; a1 = -2 * ((A - 1) + (A + 1) * cs); a2 = (A + 1) + (A - 1) * cs - sA;
+    } else {
+      b0 = A * ((A + 1) + (A - 1) * cs + sA); b1 = -2 * A * ((A - 1) + (A + 1) * cs); b2 = A * ((A + 1) + (A - 1) * cs - sA);
+      a0 = (A + 1) - (A - 1) * cs + sA; a1 = 2 * ((A - 1) - (A + 1) * cs); a2 = (A + 1) - (A - 1) * cs - sA;
+    }
+    return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 };
+  }
+  function peakCoefs(fs, f0, gainDb, Q) {
+    const A = Math.pow(10, gainDb / 40), w0 = 2 * Math.PI * f0 / fs, cs = Math.cos(w0), al = Math.sin(w0) / (2 * Q);
+    const a0 = 1 + al / A;
+    return { b0: (1 + al * A) / a0, b1: (-2 * cs) / a0, b2: (1 - al * A) / a0, a1: (-2 * cs) / a0, a2: (1 - al / A) / a0 };
+  }
+  function highpassCoefs(fs, f0, Q) {
+    const w0 = 2 * Math.PI * f0 / fs, cs = Math.cos(w0), al = Math.sin(w0) / (2 * Q), a0 = 1 + al;
+    return { b0: ((1 + cs) / 2) / a0, b1: -(1 + cs) / a0, b2: ((1 + cs) / 2) / a0, a1: (-2 * cs) / a0, a2: (1 - al) / a0 };
+  }
+  function mag2(c, f, fs) {
+    const w = 2 * Math.PI * f / fs, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+    const nr = c.b0 + c.b1 * c1 + c.b2 * c2, ni = -(c.b1 * s1 + c.b2 * s2);
+    const dr = 1 + c.a1 * c1 + c.a2 * c2, di = -(c.a1 * s1 + c.a2 * s2);
+    return (nr * nr + ni * ni) / (dr * dr + di * di);
+  }
+  // Web Audio shelves have no Q (slope S = 1), which equals RBJ with Q = 1/sqrt(2).
+  function chainCoefs(p, fs) {
+    return [
+      shelfCoefs("lowshelf", fs, BASS_HZ, p.bass, Math.SQRT1_2),
+      peakCoefs(fs, p.presFreq, p.presence, PRESENCE_Q),
+      shelfCoefs("highshelf", fs, TREBLE_HZ, p.treble, Math.SQRT1_2),
+    ];
+  }
+  function channelGains(p) { return [Math.pow(10, -p.balance / 40), Math.pow(10, p.balance / 40)]; } // ±balance/2 dB
+  function kWeighting(fs) { // pyloudnorm's BS.1770 pre-filter, valid at any sample rate
+    return [shelfCoefs("highshelf", fs, 1500, 4.0, Math.SQRT1_2), highpassCoefs(fs, 38, 0.5)];
+  }
+
+  // ---------- Spectrum of the looped region ----------
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < n; i += len) {
+        let cr = 1, ci = 0;
+        for (let k = 0; k < len / 2; k++) {
+          const ar = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci;
+          const ai = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+          re[i + k + len / 2] = re[i + k] - ar; im[i + k + len / 2] = im[i + k] - ai;
+          re[i + k] += ar; im[i + k] += ai;
+          const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+        }
+      }
+    }
+  }
+  function longTermSpectrum(buf) {
+    const N = 4096, hop = 2048, win = new Float64Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    const per = [];
+    for (let ch = 0; ch < 2; ch++) {
+      const x = buf.getChannelData(ch), P = new Float64Array(N / 2);
+      let frames = 0;
+      for (let s = 0; s + N <= x.length; s += hop) {
+        const re = new Float64Array(N), im = new Float64Array(N);
+        for (let i = 0; i < N; i++) re[i] = x[s + i] * win[i];
+        fft(re, im);
+        for (let k = 0; k < N / 2; k++) P[k] += re[k] * re[k] + im[k] * im[k];
+        frames++;
+      }
+      for (let k = 0; k < N / 2; k++) P[k] /= Math.max(frames, 1);
+      per.push(P);
+    }
+    const freqs = new Float64Array(N / 2);
+    for (let k = 0; k < N / 2; k++) freqs[k] = k * buf.sampleRate / N;
+    const K = kWeighting(buf.sampleRate), K2 = new Float64Array(N / 2);
+    for (let k = 1; k < N / 2; k++) K2[k] = mag2(K[0], freqs[k], buf.sampleRate) * mag2(K[1], freqs[k], buf.sampleRate);
+    return { per, freqs, K2, fs: buf.sampleRate };
+  }
+  // Predicted loudness change (dB) of a candidate relative to the unprocessed clip.
+  function predictDeltaDb(p) {
+    const { per, freqs, K2, fs } = spectrum, cs = chainCoefs(p, fs), g = channelGains(p);
+    let num = 0, den = 0;
+    for (let ch = 0; ch < 2; ch++) {
+      for (let k = 1; k < freqs.length; k++) {
+        let h = g[ch] * g[ch];
+        for (const c of cs) h *= mag2(c, freqs[k], fs);
+        const w = per[ch][k] * K2[k];
+        num += w * h; den += w;
+      }
+    }
+    return 10 * Math.log10(num / den);
+  }
+
+  // ---------- BS.1770 measurement on rendered audio ----------
+  function filterInPlace(x, c) {
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      const x0 = x[i], y0 = c.b0 * x0 + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+      x2 = x1; x1 = x0; y2 = y1; y1 = y0; x[i] = y0;
+    }
+  }
+  function integratedLoudness(buf) {
+    const fs = buf.sampleRate, K = kWeighting(fs), chans = [];
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const x = Float64Array.from(buf.getChannelData(ch));
+      filterInPlace(x, K[0]); filterInPlace(x, K[1]);
+      chans.push(x);
+    }
+    const T = Math.round(0.4 * fs), step = Math.round(0.1 * fs), blocks = [];
+    for (let s = 0; s + T <= chans[0].length; s += step) {
+      const z = chans.map((x) => { let acc = 0; for (let i = s; i < s + T; i++) acc += x[i] * x[i]; return acc / T; });
+      blocks.push(z);
+    }
+    const lk = (z) => -0.691 + 10 * Math.log10(z.reduce((a, b) => a + b, 0));
+    const abs = blocks.filter((z) => lk(z) > -70);
+    if (!abs.length) return -Infinity;
+    const mean = (bs) => bs[0].map((_, ch) => bs.reduce((a, z) => a + z[ch], 0) / bs.length);
+    const rel = lk(mean(abs)) - 10;
+    const gated = abs.filter((z) => lk(z) > rel);
+    return lk(mean(gated));
+  }
+
+  // ---------- Web Audio graph ----------
+  function buildChain(c) {
+    const input = c.createChannelSplitter(2), merger = c.createChannelMerger(2), comp = c.createGain(), fade = c.createGain();
+    const perCh = [0, 1].map((ch) => {
+      const lo = c.createBiquadFilter(); lo.type = "lowshelf"; lo.frequency.value = BASS_HZ;
+      const pk = c.createBiquadFilter(); pk.type = "peaking"; pk.Q.value = PRESENCE_Q;
+      const hi = c.createBiquadFilter(); hi.type = "highshelf"; hi.frequency.value = TREBLE_HZ;
+      const g = c.createGain();
+      input.connect(lo, ch); lo.connect(pk); pk.connect(hi); hi.connect(g); g.connect(merger, 0, ch);
+      return { lo, pk, hi, g };
+    });
+    merger.connect(comp); comp.connect(fade);
+    return { input, output: fade, comp, fade, perCh };
+  }
+  function applyParams(chain, p, compDb) {
+    const g = channelGains(p);
+    chain.perCh.forEach((n, ch) => {
+      n.lo.gain.value = p.bass; n.pk.frequency.value = p.presFreq; n.pk.gain.value = p.presence; n.hi.gain.value = p.treble;
+      n.g.gain.value = g[ch];
+    });
+    chain.comp.gain.value = Math.pow(10, compDb / 20);
+  }
+  function compFor(p) { return $("match").checked ? -predictDeltaDb(p) : 0; }
+
+  async function renderCandidate(p, compDb) {
+    const off = new OfflineAudioContext(2, region.length, region.sampleRate);
+    const src = off.createBufferSource(); src.buffer = region;
+    const chain = buildChain(off), head = off.createGain(); head.gain.value = Math.pow(10, HEADROOM_DB / 20);
+    applyParams(chain, p, compDb);
+    src.connect(chain.input); chain.output.connect(head); head.connect(off.destination);
+    src.start(0);
+    return off.startRendering();
+  }
+
+  // ---------- Sources ----------
+  function ensureCtx() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC({ latencyHint: "interactive" });
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  function stereoCopy(buf, startS, seconds) {
+    const fs = buf.sampleRate, s0 = Math.floor(startS * fs), len = Math.min(Math.floor(seconds * fs), buf.length - s0);
+    const out = new AudioBuffer({ numberOfChannels: 2, length: len, sampleRate: fs });
+    for (let ch = 0; ch < 2; ch++) {
+      const src = buf.getChannelData(Math.min(ch, buf.numberOfChannels - 1));
+      out.copyToChannel(src.subarray(s0, s0 + len), ch);
+    }
+    return out;
+  }
+  async function makeDemo(fs) {
+    const secs = 8, off = new OfflineAudioContext(2, secs * fs, fs), beat = 0.5;
+    const noise = off.createBuffer(1, fs, fs), nd = noise.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const out = off.createGain(); out.gain.value = 0.5; out.connect(off.destination);
+    const pan = (v) => { const p = off.createStereoPanner(); p.pan.value = v; p.connect(out); return p; };
+    const center = pan(0), left = pan(-0.45), right = pan(0.4);
+    for (let b = 0; b < secs / beat; b++) {
+      const t = b * beat;
+      const k = off.createOscillator(), kg = off.createGain();
+      k.frequency.setValueAtTime(130, t); k.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      kg.gain.setValueAtTime(0.9, t); kg.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      k.connect(kg); kg.connect(center); k.start(t); k.stop(t + 0.4);
+      if (b % 2 === 1) {
+        const s = off.createBufferSource(), bp = off.createBiquadFilter(), sg = off.createGain();
+        s.buffer = noise; bp.type = "bandpass"; bp.frequency.value = 1900; bp.Q.value = 0.8;
+        sg.gain.setValueAtTime(0.6, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        s.connect(bp); bp.connect(sg); sg.connect(center); s.start(t); s.stop(t + 0.25);
+      }
+      for (const h of [0, beat / 2]) {
+        const s = off.createBufferSource(), hp = off.createBiquadFilter(), hg = off.createGain();
+        s.buffer = noise; hp.type = "highpass"; hp.frequency.value = 7000;
+        hg.gain.setValueAtTime(0.25, t + h); hg.gain.exponentialRampToValueAtTime(0.001, t + h + 0.06);
+        s.connect(hp); hp.connect(hg); hg.connect(right); s.start(t + h, Math.random() * 0.5); s.stop(t + h + 0.08);
+      }
+      const roots = [55, 55, 65.41, 49];
+      const bs = off.createOscillator(), lp = off.createBiquadFilter(), bg = off.createGain();
+      bs.type = "sawtooth"; bs.frequency.value = roots[Math.floor(b / 4) % 4]; lp.type = "lowpass"; lp.frequency.value = 420;
+      bg.gain.setValueAtTime(0.0001, t); bg.gain.linearRampToValueAtTime(0.35, t + 0.01); bg.gain.exponentialRampToValueAtTime(0.01, t + beat);
+      bs.connect(lp); lp.connect(bg); bg.connect(center); bs.start(t); bs.stop(t + beat);
+    }
+    const chords = [[220, 261.6, 329.6], [220, 261.6, 329.6], [261.6, 329.6, 392], [196, 246.9, 293.7]];
+    chords.forEach((ch, i) => {
+      const t = i * 2;
+      ch.forEach((f) => {
+        const o = off.createOscillator(), g = off.createGain();
+        o.type = "triangle"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + 2);
+        o.connect(g); g.connect(left); o.start(t); o.stop(t + 2);
+      });
+    });
+    return off.startRendering();
+  }
+  async function setRegion(buf, name) {
+    stop();
+    const start = buf.duration > LOOP_SECONDS * 1.5 ? buf.duration * 0.25 : 0;
+    region = stereoCopy(buf, start, LOOP_SECONDS);
+    regionName = name;
+    $("src-status").textContent = "Analysing spectrum…";
+    await new Promise((r) => setTimeout(r, 20));
+    spectrum = longTermSpectrum(region);
+    $("src-status").textContent = `${name}: looping ${region.duration.toFixed(1)} s from ${start.toFixed(1)} s, ${region.sampleRate} Hz.`;
+    ["btn-play", "btn-pair", "btn-obvious", "btn-a", "btn-b", "btn-coef", "btn-loud"].forEach((id) => ($(id).disabled = false));
+    if (!pair) newPair(false);
+    drawParams(); report();
+  }
+
+  // ---------- Playback ----------
+  function play() {
+    ensureCtx();
+    chains = { A: buildChain(ctx), B: buildChain(ctx) };
+    const head = ctx.createGain(); head.gain.value = Math.pow(10, HEADROOM_DB / 20); head.connect(ctx.destination);
+    source = ctx.createBufferSource(); source.buffer = region; source.loop = true;
+    for (const k of ["A", "B"]) { source.connect(chains[k].input); chains[k].output.connect(head); chains[k].fade.gain.value = k === active ? 1 : 0; }
+    applyPair();
+    source.start();
+    $("btn-play").textContent = "Stop";
+  }
+  function stop() {
+    if (source) { try { source.stop(); } catch (e) { /* already stopped */ } source.disconnect(); source = null; chains = null; }
+    $("btn-play").textContent = "Play";
+  }
+  function applyPair() {
+    if (!chains) return;
+    applyParams(chains.A, pair.A, compFor(pair.A));
+    applyParams(chains.B, pair.B, compFor(pair.B));
+  }
+  function switchTo(k) {
+    active = k;
+    $("btn-a").classList.toggle("on", k === "A"); $("btn-b").classList.toggle("on", k === "B");
+    if (!chains) return;
+    const t = ctx.currentTime, xf = Number($("xf").value) / 1000;
+    for (const c of ["A", "B"]) {
+      const g = chains[c].fade.gain, target = c === k ? 1 : 0;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+      if (xf === 0) g.setValueAtTime(target, t); else g.linearRampToValueAtTime(target, t + xf);
+    }
+  }
+
+  // ---------- Pairs ----------
+  const r1 = (v) => Math.round(v * 10) / 10;
+  function randomParams() {
+    const u = (a, b) => a + Math.random() * (b - a);
+    return { bass: r1(u(-6, 6)), presence: r1(u(-4, 4)), presFreq: Math.round(2000 * Math.pow(2.5, Math.random())), treble: r1(u(-4, 4)), balance: r1(u(-2, 2)) };
+  }
+  function newPair(obvious) {
+    pair = obvious
+      ? { A: { bass: 6, presence: 0, presFreq: 3000, treble: -3, balance: 0 }, B: { bass: -4, presence: 3, presFreq: 3000, treble: 3, balance: 0 } }
+      : { A: randomParams(), B: randomParams() };
+    applyPair(); drawParams(); drawPlot();
+  }
+  function fmt(p) {
+    const s = (v) => (v > 0 ? "+" : "") + v.toFixed(1);
+    return `bass ${s(p.bass)} dB @105 Hz<br>presence ${s(p.presence)} dB @${p.presFreq} Hz<br>treble ${s(p.treble)} dB @9 kHz<br>balance ${s(p.balance)} dB (R−L)`;
+  }
+  function drawParams() {
+    if (!pair) return;
+    const extra = (p) => spectrum ? `<br>loudness comp ${(-predictDeltaDb(p)).toFixed(2)} dB` : "";
+    $("params-a").innerHTML = "<strong>A</strong><br>" + fmt(pair.A) + extra(pair.A);
+    $("params-b").innerHTML = "<strong>B</strong><br>" + fmt(pair.B) + extra(pair.B);
+  }
+  function drawPlot() {
+    const cv = $("plot"), g = cv.getContext("2d"), W = cv.width, H = cv.height, css = getComputedStyle(document.documentElement);
+    const col = (n) => css.getPropertyValue(n).trim();
+    g.clearRect(0, 0, W, H);
+    const fx = (f) => 60 + (W - 80) * Math.log10(f / 20) / 3, fy = (db) => H / 2 - db * (H - 50) / 24;
+    g.font = "22px " + col("--font-data"); g.fillStyle = col("--muted"); g.strokeStyle = col("--line"); g.lineWidth = 1;
+    for (const f of [20, 100, 1000, 10000, 20000]) { g.beginPath(); g.moveTo(fx(f), 10); g.lineTo(fx(f), H - 30); g.stroke(); g.fillText(f >= 1000 ? f / 1000 + "k" : String(f), fx(f) - 14, H - 6); }
+    for (const d of [-12, -6, 0, 6, 12]) { g.beginPath(); g.moveTo(60, fy(d)); g.lineTo(W - 20, fy(d)); g.stroke(); g.fillText((d > 0 ? "+" : "") + d, 6, fy(d) + 7); }
+    if (!pair) return;
+    const fs = region ? region.sampleRate : 48000;
+    for (const [k, c] of [["A", "--a"], ["B", "--b"]]) {
+      const cs = chainCoefs(pair[k], fs);
+      g.strokeStyle = col(c); g.lineWidth = 4; g.beginPath();
+      for (let i = 0; i <= 300; i++) {
+        const f = 20 * Math.pow(1000, i / 300);
+        const db = 10 * Math.log10(cs.reduce((a, q) => a * mag2(q, f, fs), 1));
+        i ? g.lineTo(fx(f), fy(db)) : g.moveTo(fx(f), fy(db));
+      }
+      g.stroke();
+    }
+  }
+
+  // ---------- Automated checks ----------
+  function runCoefCheck() {
+    ensureCtx();
+    const fs = ctx.sampleRate, n = 256, freqs = new Float32Array(n);
+    for (let i = 0; i < n; i++) freqs[i] = 20 * Math.pow(1000, i / (n - 1));
+    const cases = [
+      { label: "low shelf +6 dB @105 Hz", type: "lowshelf", f: 105, g: 6, ours: shelfCoefs("lowshelf", fs, 105, 6, Math.SQRT1_2) },
+      { label: "peak +4 dB @3 kHz Q1", type: "peaking", f: 3000, g: 4, q: 1, ours: peakCoefs(fs, 3000, 4, 1) },
+      { label: "high shelf −4 dB @9 kHz", type: "highshelf", f: 9000, g: -4, ours: shelfCoefs("highshelf", fs, 9000, -4, Math.SQRT1_2) },
+      { label: "low shelf +6 dB vs AutoEQ Q0.7", type: "lowshelf", f: 105, g: 6, ours: shelfCoefs("lowshelf", fs, 105, 6, 0.7) },
+    ];
+    const lines = [], out = [];
+    for (const c of cases) {
+      const node = ctx.createBiquadFilter(); node.type = c.type; node.frequency.value = c.f; node.gain.value = c.g; if (c.q) node.Q.value = c.q;
+      const mag = new Float32Array(n), ph = new Float32Array(n);
+      node.getFrequencyResponse(freqs, mag, ph);
+      let maxErr = 0;
+      for (let i = 0; i < n; i++) maxErr = Math.max(maxErr, Math.abs(20 * Math.log10(mag[i]) - 10 * Math.log10(mag2(c.ours, freqs[i], fs))));
+      out.push({ label: c.label, maxErrDb: Number(maxErr.toFixed(4)) });
+      lines.push(`${c.label}: max |Δ| ${maxErr.toFixed(4)} dB`);
+    }
+    results.coef = { sampleRate: fs, cases: out };
+    $("coef-out").innerHTML = lines.join("<br>");
+    report();
+  }
+  async function runLoudnessCheck() {
+    const btn = $("btn-loud"); btn.disabled = true;
+    const tbody = document.querySelector("#loud-table tbody"); tbody.innerHTML = ""; $("loud-table").hidden = false;
+    const rows = [];
+    for (let i = 0; i < 12; i++) {
+      $("loud-out").textContent = `Rendering pair ${i + 1} of 12…`;
+      const A = randomParams(), B = randomParams();
+      const dA = predictDeltaDb(A), dB = predictDeltaDb(B);
+      const [rawA, rawB, cA, cB] = await Promise.all([renderCandidate(A, 0), renderCandidate(B, 0), renderCandidate(A, -dA), renderCandidate(B, -dB)]);
+      const raw = integratedLoudness(rawA) - integratedLoudness(rawB);
+      const resid = integratedLoudness(cA) - integratedLoudness(cB);
+      rows.push({ raw, resid });
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${i + 1}</td><td>${raw.toFixed(2)}</td><td>${dA.toFixed(2)}</td><td>${dB.toFixed(2)}</td><td>${resid.toFixed(2)}</td>`;
+      tbody.appendChild(tr);
+    }
+    const maxRes = Math.max(...rows.map((r) => Math.abs(r.resid))), meanRes = rows.reduce((a, r) => a + Math.abs(r.resid), 0) / rows.length;
+    const meanRaw = rows.reduce((a, r) => a + Math.abs(r.raw), 0) / rows.length, pass = maxRes <= 0.5;
+    results.loud = { pairs: rows.length, meanAbsRawLU: Number(meanRaw.toFixed(3)), meanAbsResidualLU: Number(meanRes.toFixed(3)), maxAbsResidualLU: Number(maxRes.toFixed(3)), pass };
+    $("loud-out").innerHTML = `Without matching, pairs differ by ${meanRaw.toFixed(2)} LU on average. With matching: mean residual ${meanRes.toFixed(2)} LU, worst ${maxRes.toFixed(2)} LU. <span class="verdict ${pass ? "pass" : "fail"}">${pass ? "PASS" : "FAIL"} (target ±0.5 LU)</span>`;
+    btn.disabled = false; report();
+  }
+
+  // ---------- Checklist & report ----------
+  const CHECKS = [
+    ["loop", "The loop seam is inaudible (no click, gap or jump)"],
+    ["sw0", "Switching at 0 ms (hard) is free of clicks"],
+    ["sw5", "Switching at 5 ms is free of clicks"],
+    ["sw10", "Switching at 10 ms is free of clicks"],
+    ["sw20", "Switching at 20 ms is free of clicks"],
+    ["level", "With loudness matching on, A and B sound equally loud"],
+    ["nolevel", "With loudness matching off, you can hear a level jump on some pairs"],
+    ["lock", "Playback keeps going with the screen locked (phones)"],
+    ["silent", "Audio plays with the iPhone silent switch on (iPhone only)"],
+  ];
+  function buildChecklist() {
+    const host = $("checklist");
+    for (const [id, text] of CHECKS) {
+      const row = document.createElement("div"); row.className = "check";
+      row.innerHTML = `<span>${text}</span><div class="opts"><button data-v="clean" id="ck-${id}-clean">Yes</button><button data-v="issue" id="ck-${id}-issue">No</button></div>`;
+      row.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+        row.querySelectorAll("button").forEach((x) => x.classList.toggle("sel", x === b));
+        results.checks[id] = b.dataset.v === "clean" ? "yes" : "no"; report();
+      }));
+      host.appendChild(row);
+    }
+  }
+  function report() {
+    const lines = [
+      "### A/B playback spike report",
+      `- Browser: ${navigator.userAgent}`,
+      `- AudioContext: ${ctx ? `${ctx.sampleRate} Hz, baseLatency ${(ctx.baseLatency ?? NaN).toFixed?.(4) ?? "n/a"} s, outputLatency ${(ctx.outputLatency ?? NaN).toFixed?.(4) ?? "n/a"} s` : "not started"}`,
+      `- Source: ${regionName || "none"}`,
+      `- Filter check: ${results.coef ? results.coef.cases.map((c) => `${c.label} → ${c.maxErrDb} dB`).join("; ") : "not run"}`,
+      `- Loudness check: ${results.loud ? `${results.loud.pass ? "PASS" : "FAIL"}, mean residual ${results.loud.meanAbsResidualLU} LU, worst ${results.loud.maxAbsResidualLU} LU (unmatched mean ${results.loud.meanAbsRawLU} LU, ${results.loud.pairs} pairs)` : "not run"}`,
+      "- Listening checklist:",
+      ...CHECKS.map(([id, t]) => `  - ${t}: ${results.checks[id] ?? "not tested"}`),
+    ];
+    $("report").value = lines.join("\n");
+  }
+
+  // ---------- Wiring ----------
+  $("btn-demo").addEventListener("click", async () => {
+    ensureCtx(); $("src-status").textContent = "Rendering demo loop…";
+    await setRegion(await makeDemo(ctx.sampleRate), "Built-in demo loop (synthetic drums, bass, pad)");
+  });
+  $("file-in").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    ensureCtx(); $("src-status").textContent = `Decoding ${f.name}…`;
+    try { await setRegion(await ctx.decodeAudioData(await f.arrayBuffer()), f.name); }
+    catch (err) { $("src-status").textContent = `This browser can't decode ${f.name}. Try a WAV or MP3 file.`; }
+  });
+  $("btn-play").addEventListener("click", () => (source ? stop() : play()));
+  $("btn-pair").addEventListener("click", () => newPair(false));
+  $("btn-obvious").addEventListener("click", () => newPair(true));
+  $("btn-a").addEventListener("click", () => switchTo("A"));
+  $("btn-b").addEventListener("click", () => switchTo("B"));
+  $("match").addEventListener("change", () => { applyPair(); drawParams(); });
+  $("btn-coef").addEventListener("click", runCoefCheck);
+  $("btn-loud").addEventListener("click", runLoudnessCheck);
+  $("btn-copy").addEventListener("click", () => {
+    navigator.clipboard.writeText($("report").value).then(
+      () => ($("copy-status").textContent = "Copied."),
+      () => { $("report").select(); $("copy-status").textContent = "Copy is blocked here. The report is selected; copy it manually."; });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest("input, textarea, select") || !region) return;
+    if (e.key === "a" || e.key === "A") switchTo("A");
+    else if (e.key === "b" || e.key === "B") switchTo("B");
+    else if (e.key === " ") { e.preventDefault(); switchTo(active === "A" ? "B" : "A"); }
+  });
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) $("ios-note").hidden = false;
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", drawPlot);
+  buildChecklist(); drawPlot(); report();
+})();
+</script>
