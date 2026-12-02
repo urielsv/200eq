@@ -1,0 +1,23 @@
+{
+  "name": "200eq",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "pnpm check:ts && pnpm check:py",
+    "check:ts": "biome check . && pnpm -r typecheck && pnpm -r test",
+    "check:py": "uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest",
+    "fix": "biome check --write . && uv run ruff check --fix . && uv run ruff format .",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "lefthook": "2.2.4",
+    "typescript": "5.9.3"
+  },
+  "type": "module"
+}

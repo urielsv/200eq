@@ -1,6 +1,7 @@
 ---
-status: accepted (amended 2026-12-02 by "Preference engine design", #6)
----
+
+## status: accepted (amended 2026-12-02 by "Preference engine design", #6)
+
 # An Inaudible answer is evidence about the JND, not a preference
 
 `PairwiseGP` has no tie likelihood. An Inaudible answer means "the difference between these Candidates is below the listener's Just-Noticeable Difference". It is used in two ways:
