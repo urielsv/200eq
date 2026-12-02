@@ -1,0 +1,3 @@
+# Loudness matching is computed in the browser from precomputed Clip spectra
+
+Every Comparison must be loudness-matched (ITU-R BS.1770) or listeners pick the louder Candidate. Because Candidates change every Comparison, rendering audio server-side with pyloudnorm is not viable. Instead, each Clip's long-term spectrum is precomputed (offline for Demo Clips, in-browser for the listener's files), and the K-weighted loudness change of each Candidate's EQ curve is computed analytically and cancelled with a gain stage. The offline pipeline validates this estimate against pyloudnorm on rendered audio.
