@@ -5,12 +5,16 @@ Learning a listener's EQ preference by ear, on top of a measurement-based correc
 ## Sound
 
 **Target Curve**:
-The reference frequency response the Base EQ aims for (Harman by default).
+The reference frequency response the Base EQ aims for: AutoEq's target for the measurement rig (Harman over-ear 2018 for over-ears, AutoEq in-ear for IEMs).
 _Avoid_: Harman (as a generic noun), reference curve
 
 **Base EQ**:
 The measurement-derived correction (from AutoEQ) that moves a specific headphone model toward the Target Curve.
 _Avoid_: Harman EQ, AutoEQ profile, correction layer
+
+**Measurement Source**:
+The lab or reviewer whose measurement of a headphone model produced its Base EQ (e.g. oratory1990, crinacle). A model can have several.
+_Avoid_: Database, rig, measurer
 
 **Personal Layer**:
 The low-dimensional EQ adjustments learned from the listener, applied on top of the Base EQ.
@@ -37,6 +41,10 @@ _Avoid_: Trial, test, question, round
 **Candidate**:
 One point in Tuning Parameter space, as heard in a Comparison.
 _Avoid_: Option, variant, config
+
+**Incumbent**:
+The engine's current best guess at the listener's ideal Candidate (the posterior-mean argmax). Convergence is judged against it.
+_Avoid_: Winner, best so far, current profile
 
 **Inaudible**:
 The answer meaning "I can't hear a difference" — evidence that the change is below the listener's Just-Noticeable Difference, not that both Candidates are equally liked.
