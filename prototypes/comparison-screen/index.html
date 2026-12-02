@@ -1,0 +1,416 @@
+<title>Comparison Screen Variants</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- PROTOTYPE: throwaway. Three variants of the Comparison screen for wayfinder ticket "Comparison screen UX" (urielsv/200eq#9).
+     Switch with the floating bar, arrow keys, or #a / #b / #c. Real audio (synthetic demo loop, two EQ chains, 10 ms crossfade,
+     predicted loudness matching); the engine is a stub that picks random Candidates and fakes Convergence. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a phone-sized listening surface centred on desktop; A is teal, B is amber in every variant. */
+:root {
+  --bg: #eef1f0;
+  --surface: #ffffff;
+  --fg: #141a18;
+  --muted: #5d6a65;
+  --line: #d3dbd8;
+  --a: #0f7d76;
+  --a-soft: #d7efec;
+  --b: #b8650a;
+  --b-soft: #f8e6cf;
+  --on-accent: #ffffff;
+  --bar: #141a18;
+  --bar-fg: #f3f6f5;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1413; --surface: #172020; --fg: #e6eeeb; --muted: #94a39d; --line: #2a3533;
+    --a: #3cc2b8; --a-soft: #143a37; --b: #f0a24a; --b-soft: #3d2a12; --on-accent: #0f1413;
+    --bar: #e6eeeb; --bar-fg: #0f1413; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1413; --surface: #172020; --fg: #e6eeeb; --muted: #94a39d; --line: #2a3533;
+  --a: #3cc2b8; --a-soft: #143a37; --b: #f0a24a; --b-soft: #3d2a12; --on-accent: #0f1413;
+  --bar: #e6eeeb; --bar-fg: #0f1413; color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 16px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+#app { max-width: 460px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; padding-block: 16px 84px; gap: 16px; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+button:disabled { cursor: not-allowed; opacity: 0.4; }
+.top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.title { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; }
+.small { font-size: 0.82rem; color: var(--muted); }
+.link { font-size: 0.85rem; color: var(--muted); text-decoration: underline; padding: 6px 0; }
+.progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--fg); transition: width 0.4s ease; }
+
+/* Start, break and done screens */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.card h2 { font-family: var(--font-display); margin: 0; font-size: 1.5rem; text-wrap: balance; }
+.card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.cta { background: var(--fg); color: var(--bg); border-radius: 12px; min-height: 52px; font-weight: 600; font-size: 1.05rem; }
+.ghost { border: 1px solid var(--line); border-radius: 12px; min-height: 48px; font-weight: 500; }
+.sheet-wrap { position: fixed; inset: 0; background: color-mix(in srgb, var(--fg) 35%, transparent); display: flex; align-items: flex-end; justify-content: center; z-index: 20;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.sheet-wrap .card { width: 100%; max-width: 460px; }
+
+/* Variant A: split tiles */
+.va-tiles { flex: 1; display: grid; grid-template-rows: 1fr 1fr; gap: 12px; min-height: 0; }
+.va-tile { border-radius: 20px; border: 2px solid var(--line); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: background 0.15s, border-color 0.15s; }
+.va-tile b { font-family: var(--font-display); font-size: 4rem; line-height: 1; }
+.va-tile[data-c="A"] b { color: var(--a); }
+.va-tile[data-c="B"] b { color: var(--b); }
+.va-tile.on[data-c="A"] { background: var(--a-soft); border-color: var(--a); }
+.va-tile.on[data-c="B"] { background: var(--b-soft); border-color: var(--b); }
+.va-ask { font-weight: 600; text-align: center; }
+.va-answers { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; }
+.va-answers button { min-height: 56px; border-radius: 14px; font-weight: 600; }
+.va-answers .pa { background: var(--a); color: var(--on-accent); }
+.va-answers .pb { background: var(--b); color: var(--on-accent); }
+.va-answers .pn { border: 1px solid var(--line); background: var(--surface); font-size: 0.9rem; }
+
+/* Variant B: one pad */
+.vb-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 0; touch-action: pan-y; }
+.vb-pad { position: relative; width: min(72vw, 300px); aspect-ratio: 1; max-width: 100%; }
+.vb-pad svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.vb-pad button { position: absolute; inset: 14px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: background 0.15s, transform 0.12s; }
+.vb-pad button.A { background: var(--a); color: var(--on-accent); }
+.vb-pad button.B { background: var(--b); color: var(--on-accent); }
+.vb-pad button:active { transform: scale(0.97); }
+.vb-pad b { font-family: var(--font-display); font-size: 6rem; line-height: 1; }
+.vb-heard { display: flex; gap: 8px; }
+.chip { font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.chip.yes { color: var(--fg); border-color: var(--fg); }
+.vb-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vb-answers button { min-height: 56px; border-radius: 14px; font-weight: 600; border: 2px solid var(--line); background: var(--surface); }
+.vb-answers .pa { border-color: var(--a); color: var(--a); }
+.vb-answers .pb { border-color: var(--b); color: var(--b); }
+.vb-answers .pn { grid-column: 1 / -1; min-height: 44px; border: 0; background: none; color: var(--muted); text-decoration: underline; font-weight: 500; }
+
+/* Variant C: strength scale */
+.vc-seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 5px; gap: 5px; }
+.vc-seg button { min-height: 64px; border-radius: 12px; font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; }
+.vc-seg button[data-c="A"] { color: var(--a); }
+.vc-seg button[data-c="B"] { color: var(--b); }
+.vc-seg button.on[data-c="A"] { background: var(--a); color: var(--on-accent); }
+.vc-seg button.on[data-c="B"] { background: var(--b); color: var(--on-accent); }
+.vc-loop { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.vc-loop i { display: block; height: 100%; width: 0; background: var(--muted); }
+.vc-scale { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; min-height: 0; }
+.vc-scale button { min-height: 50px; border-radius: 12px; font-weight: 600; text-align: left; padding: 0 16px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); background: var(--surface); }
+.vc-scale button.a2 { background: var(--a); color: var(--on-accent); border-color: var(--a); }
+.vc-scale button.a1 { background: var(--a-soft); border-color: var(--a); }
+.vc-scale button.b1 { background: var(--b-soft); border-color: var(--b); }
+.vc-scale button.b2 { background: var(--b); color: var(--on-accent); border-color: var(--b); }
+.vc-scale button span { font-size: 0.8rem; font-weight: 500; opacity: 0.8; }
+
+/* Prototype switcher: deliberately not part of the design */
+.switcher { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 30;
+  display: flex; align-items: center; gap: 4px; background: var(--bar); color: var(--bar-fg); border-radius: 999px; padding: 4px; box-shadow: 0 6px 24px rgba(0,0,0,0.25); font-size: 0.85rem; max-width: calc(100% - 32px); }
+.switcher button { color: var(--bar-fg); width: 40px; height: 40px; border-radius: 50%; font-size: 1.1rem; }
+.switcher span { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div id="app"></div>
+<div class="switcher" role="navigation" aria-label="Prototype variant switcher">
+  <button id="sw-prev" aria-label="Previous variant">‹</button>
+  <span id="sw-label"></span>
+  <button id="sw-next" aria-label="Next variant">›</button>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const VARIANTS = [
+    { key: "a", name: "Split tiles" },
+    { key: "b", name: "One pad" },
+    { key: "c", name: "Strength scale" },
+  ];
+  const app = document.getElementById("app");
+
+  // ---------------- Audio: demo loop, two EQ chains, crossfade, predicted loudness matching ----------------
+  let ctx = null, region = null, spec = null, source = null, chains = null, loopStartedAt = 0;
+  const HEADROOM = Math.pow(10, -9 / 20);
+  function shelf(type, fs, f0, g, Q) {
+    const A = 10 ** (g / 40), w = 2 * Math.PI * f0 / fs, c = Math.cos(w), al = Math.sin(w) / (2 * Q), s = 2 * Math.sqrt(A) * al;
+    let b0, b1, b2, a0, a1, a2;
+    if (type === "low") { b0 = A * ((A + 1) - (A - 1) * c + s); b1 = 2 * A * ((A - 1) - (A + 1) * c); b2 = A * ((A + 1) - (A - 1) * c - s); a0 = (A + 1) + (A - 1) * c + s; a1 = -2 * ((A - 1) + (A + 1) * c); a2 = (A + 1) + (A - 1) * c - s; }
+    else { b0 = A * ((A + 1) + (A - 1) * c + s); b1 = -2 * A * ((A - 1) + (A + 1) * c); b2 = A * ((A + 1) + (A - 1) * c - s); a0 = (A + 1) - (A - 1) * c + s; a1 = 2 * ((A - 1) - (A + 1) * c); a2 = (A + 1) - (A - 1) * c - s; }
+    return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
+  }
+  function peak(fs, f0, g, Q) {
+    const A = 10 ** (g / 40), w = 2 * Math.PI * f0 / fs, c = Math.cos(w), al = Math.sin(w) / (2 * Q), a0 = 1 + al / A;
+    return [(1 + al * A) / a0, -2 * c / a0, (1 - al * A) / a0, -2 * c / a0, (1 - al / A) / a0];
+  }
+  function hp(fs, f0, Q) { const w = 2 * Math.PI * f0 / fs, c = Math.cos(w), al = Math.sin(w) / (2 * Q), a0 = 1 + al; return [(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0]; }
+  function m2(q, f, fs) {
+    const w = 2 * Math.PI * f / fs, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+    const nr = q[0] + q[1] * c1 + q[2] * c2, ni = -(q[1] * s1 + q[2] * s2), dr = 1 + q[3] * c1 + q[4] * c2, di = -(q[3] * s1 + q[4] * s2);
+    return (nr * nr + ni * ni) / (dr * dr + di * di);
+  }
+  const coefs = (p, fs) => [shelf("low", fs, 105, p.bass, Math.SQRT1_2), peak(fs, p.presFreq, p.presence, 1), shelf("high", fs, 9000, p.treble, Math.SQRT1_2)];
+  const chGain = (p) => [10 ** (-p.balance / 40), 10 ** (p.balance / 40)];
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), h = len / 2;
+      for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < h; k++) {
+        const ar = re[i + k + h] * cr - im[i + k + h] * ci, ai = re[i + k + h] * ci + im[i + k + h] * cr;
+        re[i + k + h] = re[i + k] - ar; im[i + k + h] = im[i + k] - ai; re[i + k] += ar; im[i + k] += ai;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } }
+    }
+  }
+  function analyse(buf) {
+    const N = 4096, fs = buf.sampleRate, P = [new Float64Array(N / 2), new Float64Array(N / 2)];
+    for (let ch = 0; ch < 2; ch++) { const x = buf.getChannelData(ch); let fr = 0;
+      for (let s = 0; s + N <= x.length; s += N) { const re = new Float64Array(N), im = new Float64Array(N);
+        for (let i = 0; i < N; i++) re[i] = x[s + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+        fft(re, im); for (let k = 0; k < N / 2; k++) P[ch][k] += re[k] * re[k] + im[k] * im[k]; fr++; } }
+    const K = [shelf("high", fs, 1500, 4, Math.SQRT1_2), hp(fs, 38, 0.5)], f = [], K2 = [];
+    for (let k = 1; k < N / 2; k++) { f.push(k * fs / N); K2.push(m2(K[0], k * fs / N, fs) * m2(K[1], k * fs / N, fs)); }
+    return { P, f, K2, fs };
+  }
+  function compDb(p) {
+    const cs = coefs(p, spec.fs), g = chGain(p); let num = 0, den = 0;
+    for (let ch = 0; ch < 2; ch++) for (let i = 0; i < spec.f.length; i++) {
+      let h = g[ch] * g[ch]; for (const q of cs) h *= m2(q, spec.f[i], spec.fs);
+      const w = spec.P[ch][i + 1] * spec.K2[i]; num += w * h; den += w;
+    }
+    return -10 * Math.log10(num / den);
+  }
+  async function makeDemo(fs) {
+    const secs = 8, off = new OfflineAudioContext(2, secs * fs, fs), beat = 0.5;
+    const noise = off.createBuffer(1, fs, fs), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const out = off.createGain(); out.gain.value = 0.5; out.connect(off.destination);
+    const pan = (v) => { const p = off.createStereoPanner(); p.pan.value = v; p.connect(out); return p; };
+    const C = pan(0), L = pan(-0.45), R = pan(0.4);
+    for (let b = 0; b < secs / beat; b++) {
+      const t = b * beat, k = off.createOscillator(), kg = off.createGain();
+      k.frequency.setValueAtTime(130, t); k.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      kg.gain.setValueAtTime(0.9, t); kg.gain.exponentialRampToValueAtTime(0.001, t + 0.35); k.connect(kg); kg.connect(C); k.start(t); k.stop(t + 0.4);
+      if (b % 2) { const s = off.createBufferSource(), bp = off.createBiquadFilter(), g = off.createGain(); s.buffer = noise; bp.type = "bandpass"; bp.frequency.value = 1900; bp.Q.value = 0.8;
+        g.gain.setValueAtTime(0.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); s.connect(bp); bp.connect(g); g.connect(C); s.start(t); s.stop(t + 0.25); }
+      for (const h of [0, beat / 2]) { const s = off.createBufferSource(), f = off.createBiquadFilter(), g = off.createGain(); s.buffer = noise; f.type = "highpass"; f.frequency.value = 7000;
+        g.gain.setValueAtTime(0.25, t + h); g.gain.exponentialRampToValueAtTime(0.001, t + h + 0.06); s.connect(f); f.connect(g); g.connect(R); s.start(t + h, Math.random() * 0.5); s.stop(t + h + 0.08); }
+      const o = off.createOscillator(), lp = off.createBiquadFilter(), g = off.createGain();
+      o.type = "sawtooth"; o.frequency.value = [55, 55, 65.41, 49][Math.floor(b / 4) % 4]; lp.type = "lowpass"; lp.frequency.value = 420;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.01, t + beat);
+      o.connect(lp); lp.connect(g); g.connect(C); o.start(t); o.stop(t + beat);
+    }
+    [[220, 261.6, 329.6], [220, 261.6, 329.6], [261.6, 329.6, 392], [196, 246.9, 293.7]].forEach((ch, i) => ch.forEach((fq) => {
+      const o = off.createOscillator(), g = off.createGain(), t = i * 2; o.type = "triangle"; o.frequency.value = fq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + 2); o.connect(g); g.connect(L); o.start(t); o.stop(t + 2);
+    }));
+    return off.startRendering();
+  }
+  function buildChain() {
+    const sp = ctx.createChannelSplitter(2), mg = ctx.createChannelMerger(2), comp = ctx.createGain(), fade = ctx.createGain();
+    const per = [0, 1].map((ch) => { const lo = ctx.createBiquadFilter(), pk = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter(), g = ctx.createGain();
+      lo.type = "lowshelf"; lo.frequency.value = 105; pk.type = "peaking"; pk.Q.value = 1; hi.type = "highshelf"; hi.frequency.value = 9000;
+      sp.connect(lo, ch); lo.connect(pk); pk.connect(hi); hi.connect(g); g.connect(mg, 0, ch); return { lo, pk, hi, g }; });
+    mg.connect(comp); comp.connect(fade); return { sp, comp, fade, per };
+  }
+  function setCandidate(chain, p) {
+    const g = chGain(p);
+    chain.per.forEach((n, ch) => { n.lo.gain.value = p.bass; n.pk.frequency.value = p.presFreq; n.pk.gain.value = p.presence; n.hi.gain.value = p.treble; n.g.gain.value = g[ch]; });
+    chain.comp.gain.value = 10 ** (compDb(p) / 20);
+  }
+  async function startAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = ctx || new AC({ latencyHint: "interactive" });
+    await ctx.resume();
+    if (!region) { region = await makeDemo(ctx.sampleRate); spec = analyse(region); }
+    const head = ctx.createGain(); head.gain.value = HEADROOM; head.connect(ctx.destination);
+    chains = { A: buildChain(), B: buildChain() };
+    source = ctx.createBufferSource(); source.buffer = region; source.loop = true;
+    for (const k of ["A", "B"]) { source.connect(chains[k].sp); chains[k].fade.connect(head); chains[k].fade.gain.value = k === "A" ? 1 : 0; }
+    source.start(); loopStartedAt = ctx.currentTime;
+  }
+  function fadeTo(k) {
+    if (!chains) return;
+    const t = ctx.currentTime;
+    for (const c of ["A", "B"]) { const g = chains[c].fade.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(c === k ? 1 : 0, t + 0.01); }
+  }
+
+  // ---------------- Stub engine: random Candidates, fake Convergence ----------------
+  const S = { started: false, n: 0, conf: 0, pair: null, active: "A", heard: { A: false, B: false }, breakShown: false, done: false, answers: [] };
+  const r1 = (v) => Math.round(v * 10) / 10;
+  function randomCandidate() { const u = (a, b) => a + Math.random() * (b - a); return { bass: r1(u(-6, 6)), presence: r1(u(-4, 4)), presFreq: Math.round(2000 * 2.5 ** Math.random()), treble: r1(u(-4, 4)), balance: r1(u(-1, 1)) }; }
+  function nextPair() {
+    S.pair = { A: randomCandidate(), B: randomCandidate() };
+    S.heard = { A: S.active === "A", B: S.active === "B" };
+    if (chains) { setCandidate(chains.A, S.pair.A); setCandidate(chains.B, S.pair.B); }
+  }
+  function listen(k) {
+    if (S.active !== k && navigator.vibrate) navigator.vibrate(8);
+    S.active = k; S.heard[k] = true; fadeTo(k); render();
+  }
+  function answer(value) {
+    S.answers.push(value); S.n++;
+    S.conf = Math.min(1, S.conf + (value === "inaudible" ? 0.035 : 0.06) + Math.random() * 0.02);
+    if (S.conf >= 1 || S.n >= 30) { S.done = true; render(); return; }
+    nextPair(); render();
+    if (S.n === 10 && !S.breakShown) { S.breakShown = true; showBreak(); }
+  }
+  function reset() { S.n = 0; S.conf = 0; S.done = false; S.breakShown = false; S.answers = []; nextPair(); render(); }
+
+  // ---------------- Shared screens ----------------
+  function h(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content; }
+  function startScreen() {
+    app.replaceChildren(h(`
+      <div class="top"><span class="title">200eq</span><span class="small">Prototype</span></div>
+      <div class="card" style="margin-top:auto;margin-bottom:auto">
+        <h2>Before you start</h2>
+        <ul>
+          <li>Put on the headphones you're calibrating. For IEMs, check the seal: a loose fit changes the bass more than any EQ.</li>
+          <li>Set a comfortable volume and leave it there.</li>
+          <li>You'll hear the same short loop with two different tunings, A and B. Pick the one you like more, or say you can't hear a difference.</li>
+        </ul>
+        <button class="cta" id="go">Start listening</button>
+        <span class="small">Uses a synthetic demo loop. The engine here is a stand-in that picks random tunings.</span>
+      </div>`));
+    document.getElementById("go").addEventListener("click", async () => {
+      document.getElementById("go").textContent = "Preparing audio…";
+      await startAudio(); S.started = true; nextPair(); render();
+    });
+  }
+  function doneScreen() {
+    const counts = { A: 0, B: 0, inaudible: 0 }; S.answers.forEach((a) => (counts[a.startsWith("A") ? "A" : a.startsWith("B") ? "B" : "inaudible"]++));
+    app.replaceChildren(h(`
+      <div class="top"><span class="title">200eq</span><button class="link" id="again">Start over</button></div>
+      <div class="card" style="margin-top:auto;margin-bottom:auto">
+        <h2>Your tuning has settled</h2>
+        <p style="margin:0">It took ${S.n} comparisons. You couldn't hear a difference ${counts.inaudible} time${counts.inaudible === 1 ? "" : "s"}.</p>
+        <p style="margin:0" class="small">Next, four blind comparisons check your tuning against the plain correction for your headphones. In the real app that's the Verification step.</p>
+        <button class="cta" id="again2">Run another session</button>
+      </div>`));
+    document.getElementById("again").addEventListener("click", reset);
+    document.getElementById("again2").addEventListener("click", reset);
+  }
+  function showBreak() {
+    const wrap = document.createElement("div"); wrap.className = "sheet-wrap";
+    wrap.appendChild(h(`<div class="card" role="dialog" aria-modal="true" aria-labelledby="brk">
+      <h2 id="brk">Rest your ears?</h2>
+      <p style="margin:0">Ten comparisons in. A short break helps you hear small differences again. Your progress is kept.</p>
+      <button class="cta" id="brk-go">Keep going</button>
+      <button class="ghost" id="brk-pause">Pause for 30 seconds</button></div>`));
+    document.body.appendChild(wrap);
+    const close = () => wrap.remove();
+    wrap.querySelector("#brk-go").addEventListener("click", close);
+    wrap.querySelector("#brk-pause").addEventListener("click", (e) => {
+      const btn = e.currentTarget; let left = 30; btn.disabled = true; if (ctx) ctx.suspend();
+      const tick = setInterval(() => { left--; btn.textContent = `Resuming in ${left} s`; if (left <= 0) { clearInterval(tick); if (ctx) ctx.resume(); close(); } }, 1000);
+      btn.textContent = `Resuming in ${left} s`;
+    });
+  }
+  const topBar = () => `
+    <div class="top"><span class="title">Comparison ${S.n + 1}</span><button class="link" data-act="reset">Start over</button></div>
+    <div class="progress" aria-label="Calibration progress"><i style="width:${Math.round(S.conf * 100)}%"></i></div>`;
+
+  // ---------------- Variant A: split tiles, three answer buttons ----------------
+  function variantA() {
+    app.replaceChildren(h(`${topBar()}
+      <div class="va-tiles">
+        <button class="va-tile ${S.active === "A" ? "on" : ""}" data-c="A" aria-pressed="${S.active === "A"}"><b>A</b><span class="small">${S.active === "A" ? "Playing" : "Tap to listen"}</span></button>
+        <button class="va-tile ${S.active === "B" ? "on" : ""}" data-c="B" aria-pressed="${S.active === "B"}"><b>B</b><span class="small">${S.active === "B" ? "Playing" : "Tap to listen"}</span></button>
+      </div>
+      <div class="va-ask">Which do you prefer?</div>
+      <div class="va-answers">
+        <button class="pa" data-ans="A">A</button>
+        <button class="pn" data-ans="inaudible">Can't hear a difference</button>
+        <button class="pb" data-ans="B">B</button>
+      </div>`));
+    app.querySelectorAll(".va-tile").forEach((b) => b.addEventListener("click", () => listen(b.dataset.c)));
+  }
+
+  // ---------------- Variant B: one pad toggles, answers unlock after hearing both ----------------
+  function variantB() {
+    const R = 46, C = 2 * Math.PI * R, both = S.heard.A && S.heard.B;
+    app.replaceChildren(h(`${topBar().replace(/<div class="progress"[\s\S]*?<\/div>/, "")}
+      <div class="vb-stage" id="vb-stage">
+        <div class="vb-pad">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--line)" stroke-width="3"></circle>
+            <circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--fg)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - S.conf)}" style="transition:stroke-dashoffset .4s"></circle>
+          </svg>
+          <button class="${S.active}" id="vb-toggle" aria-label="Now playing ${S.active}. Tap to switch."><b>${S.active}</b><span class="small" style="color:inherit;opacity:.85">Tap to switch</span></button>
+        </div>
+        <div class="vb-heard"><span class="chip ${S.heard.A ? "yes" : ""}">${S.heard.A ? "✓ " : ""}Heard A</span><span class="chip ${S.heard.B ? "yes" : ""}">${S.heard.B ? "✓ " : ""}Heard B</span></div>
+        <span class="small">${both ? "Swipe the circle left for A or right for B, or use the buttons." : "Listen to both before choosing."}</span>
+      </div>
+      <div class="vb-answers">
+        <button class="pa" data-ans="A" ${both ? "" : "disabled"}>Prefer A</button>
+        <button class="pb" data-ans="B" ${both ? "" : "disabled"}>Prefer B</button>
+        <button class="pn" data-ans="inaudible" ${both ? "" : "disabled"}>I can't hear a difference</button>
+      </div>`));
+    const pad = document.getElementById("vb-toggle");
+    let x0 = null, moved = false;
+    pad.addEventListener("pointerdown", (e) => { x0 = e.clientX; moved = false; });
+    pad.addEventListener("pointermove", (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 12) { moved = true; pad.style.transform = `translateX(${(e.clientX - x0) * 0.4}px)`; } });
+    pad.addEventListener("pointerup", (e) => {
+      const dx = x0 === null ? 0 : e.clientX - x0; x0 = null; pad.style.transform = "";
+      if (moved && Math.abs(dx) > 80 && S.heard.A && S.heard.B) answer(dx < 0 ? "A" : "B");
+      else if (!moved) listen(S.active === "A" ? "B" : "A");
+    });
+    pad.addEventListener("pointercancel", () => { x0 = null; pad.style.transform = ""; });
+    pad.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); listen(S.active === "A" ? "B" : "A"); } });
+  }
+
+  // ---------------- Variant C: segmented A|B, five-step strength scale ----------------
+  function variantC() {
+    app.replaceChildren(h(`${topBar()}
+      <div class="vc-seg" role="group" aria-label="Choose what you hear">
+        <button data-c="A" class="${S.active === "A" ? "on" : ""}" aria-pressed="${S.active === "A"}">A</button>
+        <button data-c="B" class="${S.active === "B" ? "on" : ""}" aria-pressed="${S.active === "B"}">B</button>
+      </div>
+      <div class="vc-loop" aria-hidden="true"><i id="vc-loop"></i></div>
+      <span class="small">Switch as often as you like. The loop keeps playing.</span>
+      <div class="vc-scale" role="group" aria-label="How much do you prefer one over the other?">
+        <button class="a2" data-ans="A2">A, clearly <span>much better</span></button>
+        <button class="a1" data-ans="A1">A, slightly <span>a little better</span></button>
+        <button data-ans="inaudible">Can't hear a difference</button>
+        <button class="b1" data-ans="B1">B, slightly <span>a little better</span></button>
+        <button class="b2" data-ans="B2">B, clearly <span>much better</span></button>
+      </div>`));
+    app.querySelectorAll(".vc-seg button").forEach((b) => b.addEventListener("click", () => listen(b.dataset.c)));
+    const bar = document.getElementById("vc-loop");
+    const step = () => { if (!document.body.contains(bar)) return; if (ctx && region) bar.style.width = (((ctx.currentTime - loopStartedAt) % region.duration) / region.duration * 100) + "%"; requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
+  // ---------------- Render + switcher ----------------
+  let vIdx = 0;
+  function readHash() { const i = VARIANTS.findIndex((v) => "#" + v.key === location.hash); vIdx = i < 0 ? 0 : i; }
+  function render() {
+    const v = VARIANTS[vIdx];
+    document.getElementById("sw-label").textContent = `${v.key.toUpperCase()} · ${v.name}`;
+    if (!S.started) return startScreen();
+    if (S.done) return doneScreen();
+    ({ a: variantA, b: variantB, c: variantC })[v.key]();
+    app.querySelectorAll("[data-ans]").forEach((b) => b.addEventListener("click", () => answer(b.dataset.ans)));
+    app.querySelector("[data-act=reset]")?.addEventListener("click", reset);
+  }
+  function go(d) { vIdx = (vIdx + d + VARIANTS.length) % VARIANTS.length; history.replaceState(null, "", "#" + VARIANTS[vIdx].key); render(); }
+  document.getElementById("sw-prev").addEventListener("click", () => go(-1));
+  document.getElementById("sw-next").addEventListener("click", () => go(1));
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest("input, textarea, [contenteditable]")) return;
+    if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1);
+    else if (S.started && !S.done && (e.key === "a" || e.key === "A")) listen("A");
+    else if (S.started && !S.done && (e.key === "b" || e.key === "B")) listen("B");
+  });
+  window.addEventListener("hashchange", () => { readHash(); render(); });
+  readHash(); render();
+})();
+</script>
