@@ -141,3 +141,10 @@ def test_cors_allows_local_web_origin(client: TestClient) -> None:
         headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST"},
     )
     assert res.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_wrong_method_keeps_allow_header(client: TestClient) -> None:
+    res = client.get("/v1/next")
+    assert res.status_code == 405
+    assert res.headers["content-type"] == "application/problem+json"
+    assert res.headers["allow"] == "POST"

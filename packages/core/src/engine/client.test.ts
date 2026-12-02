@@ -56,4 +56,14 @@ describe("engine client", () => {
     expect(err).toBeInstanceOf(EngineError);
     expect((err as EngineError).status).toBe(0);
   });
+
+  it("treats a non-JSON success response as an engine error", async () => {
+    const engine = createEngineClient(
+      "https://engine.test",
+      async () => new Response("<html>captive portal</html>", { status: 200 }),
+    );
+    const err = await engine.health().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(EngineError);
+    expect((err as EngineError).status).toBe(200);
+  });
 });

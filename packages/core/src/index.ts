@@ -1,7 +1,9 @@
 export {
+  COMPARISON_CAP,
   type ComparisonState,
   canAnswer,
   newComparison,
+  reachedCap,
   type Side,
   select,
   toggle,

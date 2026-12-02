@@ -6,6 +6,17 @@ export function App() {
 
   if (session.phase === "comparing") return <ComparisonScreen session={session} />;
 
+  if (session.phase === "capped") {
+    return (
+      <main className="screen center">
+        <div className="card" role="status">
+          <h2>That's {session.history.length} Comparisons</h2>
+          <p>Calibration stops here. Your Profile and Session Report are coming soon.</p>
+        </div>
+      </main>
+    );
+  }
+
   if (session.phase === "error") {
     return (
       <main className="screen center">

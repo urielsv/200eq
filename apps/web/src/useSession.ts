@@ -6,6 +6,7 @@ import {
   type HistoryEntry,
   type NextResponse,
   newComparison,
+  reachedCap,
   type Side,
   select as selectSide,
 } from "@200eq/core";
@@ -14,7 +15,7 @@ import { renderDemoLoop } from "./audio/demo-loop";
 import { AbPlayer } from "./audio/player";
 import { engine } from "./engine";
 
-export type Phase = "idle" | "starting" | "comparing" | "error";
+export type Phase = "idle" | "starting" | "comparing" | "capped" | "error";
 
 export interface Session {
   phase: Phase;
@@ -36,6 +37,7 @@ function errorMessage(err: unknown): string {
     if (err.versionMismatch) return "The engine was updated. Restart to continue.";
     return err.message;
   }
+  if (err instanceof DOMException) return "Audio could not start in this browser. Retry.";
   return err instanceof Error ? err.message : String(err);
 }
 
@@ -51,35 +53,63 @@ export function useSession(): Session {
 
   useEffect(() => () => void player.current?.close(), []);
 
-  const fetchNext = useCallback(async (h: HistoryEntry[]) => {
-    setWaiting(true);
-    try {
-      if (version.current === null) version.current = (await engine.health()).engineVersion;
-      const next = await engine.next(version.current, h);
-      player.current?.setPair(next.a, next.b);
-      player.current?.select("a");
-      setPair(next);
-      setHistory(h);
-      setListening(newComparison());
-      setPhase("comparing");
-      setError(null);
-    } catch (err) {
-      if (err instanceof EngineError && err.versionMismatch) version.current = null;
-      setError(errorMessage(err));
-      setPhase("error");
-    } finally {
-      setWaiting(false);
-    }
+  const fail = useCallback((err: unknown) => {
+    if (err instanceof EngineError && err.versionMismatch) version.current = null;
+    setError(errorMessage(err));
+    setPhase("error");
   }, []);
 
+  const fetchNext = useCallback(
+    async (h: HistoryEntry[]) => {
+      if (reachedCap(h.length)) {
+        setHistory(h);
+        setPhase("capped");
+        return;
+      }
+      setWaiting(true);
+      try {
+        if (version.current === null) version.current = (await engine.health()).engineVersion;
+        const next = await engine.next(version.current, h);
+        player.current?.loadPair(next.a, next.b);
+        setPair(next);
+        setHistory(h);
+        setListening(newComparison());
+        setPhase("comparing");
+        setError(null);
+      } catch (err) {
+        fail(err);
+      } finally {
+        setWaiting(false);
+      }
+    },
+    [fail],
+  );
+
+  const starting = useRef(false);
   const start = useCallback(async () => {
+    if (starting.current) return;
+    starting.current = true;
     setPhase("starting");
-    const p = new AbPlayer();
-    player.current = p;
-    const loop = await renderDemoLoop(p.ctx.sampleRate);
-    await p.start(loop);
-    await fetchNext([]);
-  }, [fetchNext]);
+    const old = player.current;
+    player.current = null;
+    void old?.close();
+    try {
+      // Create and unlock the AudioContext synchronously inside the tap (iOS Safari).
+      const p = new AbPlayer();
+      player.current = p;
+      const unlocked = p.unlock();
+      const loop = await renderDemoLoop(p.ctx.sampleRate);
+      await unlocked;
+      p.start(loop);
+      await fetchNext([]);
+    } catch (err) {
+      void player.current?.close();
+      player.current = null;
+      fail(err);
+    } finally {
+      starting.current = false;
+    }
+  }, [fetchNext, fail]);
 
   const select = useCallback((side: Side) => {
     player.current?.select(side);
@@ -101,6 +131,7 @@ export function useSession(): Session {
 
   const retry = useCallback(async () => {
     if (!player.current) return start();
+    // After an engine update the old history belongs to another engine version: start over.
     const h = version.current === null ? [] : history;
     await fetchNext(h);
   }, [history, fetchNext, start]);

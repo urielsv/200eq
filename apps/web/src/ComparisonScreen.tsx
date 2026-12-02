@@ -1,9 +1,7 @@
-import { canAnswer, type Side } from "@200eq/core";
+import { COMPARISON_CAP, canAnswer, type Side } from "@200eq/core";
 import { useEffect } from "react";
 import type { Session } from "./useSession";
 
-/** Comparisons before the hard cap (ADR-0008); the ring tracks it until Convergence lands. */
-const CAP = 30;
 const RING_R = 47;
 const RING_C = 2 * Math.PI * RING_R;
 
@@ -16,15 +14,21 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** Space and Enter on a focused button activate that button natively; don't also run a shortcut. */
+function activatesFocusedButton(e: KeyboardEvent): boolean {
+  return e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter");
+}
+
 export function ComparisonScreen({ session }: { session: Session }) {
   const { listening, history, waiting, select, toggle, answer } = session;
   const unlocked = canAnswer(listening) && !waiting;
   const other: Side = listening.playing === "a" ? "b" : "a";
-  const progress = Math.min(history.length / CAP, 1);
+  const progress = Math.min(history.length / COMPARISON_CAP, 1);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isTyping(e.target) || activatesFocusedButton(e) || e.metaKey || e.ctrlKey || e.altKey)
+        return;
       const key = e.key.toLowerCase();
       if (key === " ") {
         e.preventDefault();

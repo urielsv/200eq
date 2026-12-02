@@ -2,6 +2,8 @@ import { type Candidate, type ChannelChain, channelFilters, type Side } from "@2
 
 /** 10 ms linear crossfade between the two chains; playback never restarts. */
 export const CROSSFADE_S = 0.01;
+/** Fade out, retune and fade back in when a new pair loads, so retuning never clicks. */
+const RETUNE_FADE_S = 0.02;
 /** Fixed headroom until per-Profile preamp and loudness matching land (#26). */
 const HEADROOM_DB = -8;
 
@@ -43,21 +45,27 @@ function buildChain(ctx: BaseAudioContext, output: AudioNode): Chain {
   return { input, channels, fade };
 }
 
-function applyChannel(nodes: ChannelNodes, chain: ChannelChain): void {
+function applyChannel(nodes: ChannelNodes, chain: ChannelChain, at: number): void {
   chain.filters.forEach((spec, i) => {
     const f = nodes.filters[i];
     if (!f) return;
-    f.frequency.value = spec.frequency;
-    f.gain.value = spec.gainDb;
-    f.Q.value = spec.q;
+    f.frequency.setValueAtTime(spec.frequency, at);
+    f.gain.setValueAtTime(spec.gainDb, at);
+    f.Q.setValueAtTime(spec.q, at);
   });
-  nodes.gain.gain.value = dbToGain(chain.gainDb);
+  nodes.gain.gain.setValueAtTime(dbToGain(chain.gainDb), at);
 }
 
-function applyCandidate(chain: Chain, c: Candidate): void {
+function applyCandidate(chain: Chain, c: Candidate, at: number): void {
   const { left, right } = channelFilters(c);
-  applyChannel(chain.channels[0], left);
-  applyChannel(chain.channels[1], right);
+  applyChannel(chain.channels[0], left, at);
+  applyChannel(chain.channels[1], right, at);
+}
+
+function rampTo(param: AudioParam, value: number, from: number, to: number): void {
+  param.cancelScheduledValues(from);
+  param.setValueAtTime(param.value, from);
+  param.linearRampToValueAtTime(value, to);
 }
 
 /** One looping source feeding two parallel EQ chains; A/B switches by crossfading them. */
@@ -76,8 +84,15 @@ export class AbPlayer {
     this.chains.b.fade.gain.value = 0;
   }
 
-  async start(buffer: AudioBuffer): Promise<void> {
-    await this.ctx.resume();
+  /**
+   * Must be called synchronously inside the user's tap (before any await), or iOS Safari
+   * keeps the context suspended and plays nothing.
+   */
+  unlock(): Promise<void> {
+    return this.ctx.resume();
+  }
+
+  start(buffer: AudioBuffer): void {
     this.source?.stop();
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
@@ -88,9 +103,16 @@ export class AbPlayer {
     this.source = src;
   }
 
-  setPair(a: Candidate, b: Candidate): void {
-    applyCandidate(this.chains.a, a);
-    applyCandidate(this.chains.b, b);
+  /** Load a new pair and return to A: fade out, retune while silent, fade A back in. */
+  loadPair(a: Candidate, b: Candidate): void {
+    const t = this.ctx.currentTime;
+    const silent = t + RETUNE_FADE_S;
+    rampTo(this.chains.a.fade.gain, 0, t, silent);
+    rampTo(this.chains.b.fade.gain, 0, t, silent);
+    applyCandidate(this.chains.a, a, silent);
+    applyCandidate(this.chains.b, b, silent);
+    this.chains.a.fade.gain.linearRampToValueAtTime(1, silent + RETUNE_FADE_S);
+    this.active = "a";
   }
 
   select(side: Side): void {
@@ -98,10 +120,7 @@ export class AbPlayer {
     this.active = side;
     const t = this.ctx.currentTime;
     for (const key of ["a", "b"] as const) {
-      const g = this.chains[key].fade.gain;
-      g.cancelScheduledValues(t);
-      g.setValueAtTime(g.value, t);
-      g.linearRampToValueAtTime(key === side ? 1 : 0, t + CROSSFADE_S);
+      rampTo(this.chains[key].fade.gain, key === side ? 1 : 0, t, t + CROSSFADE_S);
     }
   }
 

@@ -55,3 +55,13 @@ test("the screen fits a phone without horizontal scroll", async ({ page }) => {
   expect(overflow).toBe(0);
   await expect(page.getByRole("button", { name: "Can't hear a difference" })).toBeInViewport();
 });
+
+test("Space on the focused pad switches exactly once", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start" }).click();
+  const pad = page.getByTestId("pad");
+  await pad.click();
+  await expect(pad).toHaveAccessibleName(/^Playing B\./);
+  await page.keyboard.press("Space");
+  await expect(pad).toHaveAccessibleName(/^Playing A\./);
+});

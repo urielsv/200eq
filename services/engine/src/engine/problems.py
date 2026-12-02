@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -21,9 +22,15 @@ class ProblemError(Exception):
         self.extensions = extensions
 
 
-def problem(status: int, title: str, type_: str = "about:blank", **ext: Any) -> JSONResponse:
+def problem(
+    status: int,
+    title: str,
+    type_: str = "about:blank",
+    headers: Mapping[str, str] | None = None,
+    **ext: Any,
+) -> JSONResponse:
     body = {"type": type_, "title": title, "status": status, **ext}
-    return JSONResponse(body, status_code=status, media_type=PROBLEM_JSON)
+    return JSONResponse(body, status_code=status, media_type=PROBLEM_JSON, headers=headers)
 
 
 def install(app: FastAPI) -> None:
@@ -38,4 +45,4 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(HTTPException)
     async def _http(_: Request, exc: HTTPException) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
-        return problem(exc.status_code, str(exc.detail))
+        return problem(exc.status_code, str(exc.detail), headers=exc.headers)

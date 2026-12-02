@@ -48,7 +48,11 @@ export function createEngineClient(baseUrl: string, fetchImpl: typeof fetch = fe
       const problem = (await res.json().catch(() => null)) as Problem | null;
       throw new EngineError(res.status, problem);
     }
-    return (await res.json()) as T;
+    try {
+      return (await res.json()) as T;
+    } catch {
+      throw new EngineError(res.status, null);
+    }
   }
 
   return {
