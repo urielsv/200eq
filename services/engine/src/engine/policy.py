@@ -6,7 +6,7 @@ import hashlib
 
 import numpy as np
 
-from engine.gp import propose
+from engine.gp import FitFailedError, propose
 from engine.models import Candidate, ComparisonResponse, HistoryEntry, NextRequest
 from engine.sampler import MIN_SEPARATION_JND, warmup_pair
 
@@ -22,12 +22,14 @@ def history_seed(history: list[HistoryEntry]) -> int:
 def next_comparison(req: NextRequest) -> ComparisonResponse:
     seed = history_seed(req.history)
     incumbent = None
-    if len(req.history) < WARMUP_PAIRS:
-        first, second = warmup_pair(len(req.history))
-    else:
-        proposal = propose(req.history, seed, req.config.pairing, MIN_SEPARATION_JND)
-        first, second = proposal.a, proposal.b
-        incumbent = Candidate.model_validate(proposal.incumbent)
+    first, second = warmup_pair(len(req.history))
+    if len(req.history) >= WARMUP_PAIRS:
+        try:
+            proposal = propose(req.history, seed, req.config.pairing, MIN_SEPARATION_JND)
+            first, second = proposal.a, proposal.b
+            incumbent = Candidate.model_validate(proposal.incumbent)
+        except FitFailedError:
+            pass  # Not enough distinct evidence yet: keep exploring with a space-filling pair.
     if np.random.default_rng(seed).random() < 0.5:
         first, second = second, first
     return ComparisonResponse(

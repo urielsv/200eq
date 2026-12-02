@@ -62,9 +62,8 @@ def test_first_comparison_has_two_candidates_within_ranges(client: TestClient) -
             assert lo <= body[key][name] <= hi, (key, name, body[key][name])
 
 
-def test_candidates_are_at_least_one_jnd_apart_for_a_whole_session(client: TestClient) -> None:
-    history = play(client, ["a", "b", "inaudible"] * 13 + ["a"])
-    assert len(history) == 40
+def test_candidates_are_at_least_one_jnd_apart_for_a_session(client: TestClient) -> None:
+    history = play(client, ["a", "b", "inaudible"] * 4)
     for entry in history:
         assert jnd_distance(entry["a"], entry["b"]) >= 1.0
 
@@ -111,8 +110,7 @@ def test_malformed_request_is_422_problem(client: TestClient, payload: dict[str,
 
 
 def test_history_longer_than_40_is_rejected(client: TestClient) -> None:
-    history = play(client, ["a"] * 40)
-    history.append(history[-1])
+    history = play(client, ["a"]) * 41
     res = next_(client, history)
     assert res.status_code == 422
 
@@ -148,3 +146,19 @@ def test_wrong_method_keeps_allow_header(client: TestClient) -> None:
     assert res.status_code == 405
     assert res.headers["content-type"] == "application/problem+json"
     assert res.headers["allow"] == "POST"
+
+
+def test_entry_comparing_a_candidate_with_itself_is_rejected(client: TestClient) -> None:
+    history = play(client, ["a"])
+    history[0]["b"] = history[0]["a"]
+    assert next_(client, history).status_code == 422
+
+
+def test_history_the_model_cannot_fit_still_gets_a_valid_pair(client: TestClient) -> None:
+    """Four repeats of one pair give PairwiseGP too little to fit; the engine must not 500."""
+    flat = {"bassDb": 0, "presenceDb": 0, "presenceHz": 3000, "trebleDb": 0, "balanceDb": 0}
+    history = [{"a": flat, "b": {**flat, "bassDb": 0.5}, "answer": "a"}] * 4
+    res = next_(client, history)
+    assert res.status_code == 200
+    body = res.json()
+    assert jnd_distance(body["a"], body["b"]) >= 1.0

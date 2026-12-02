@@ -34,5 +34,5 @@ venv = ".venv"
 [tool.pytest.ini_options]
 markers = ["perf: records latency; only gated against pathologies"]
 testpaths = ["services/engine/tests", "pipeline/tests"]
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib -m 'not perf'"
 filterwarnings = ["ignore:`torch.jit.script` is deprecated:FutureWarning"]

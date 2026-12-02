@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import threading
 import warnings
@@ -13,7 +14,8 @@ import torch
 from botorch.acquisition.acquisition import AcquisitionFunction
 from botorch.acquisition.analytic import PosteriorMean
 from botorch.acquisition.preference import AnalyticExpectedUtilityOfBestOption
-from botorch.exceptions.warnings import BadInitialCandidatesWarning
+from botorch.exceptions.errors import ModelFittingError
+from botorch.exceptions.warnings import BadInitialCandidatesWarning, OptimizationWarning
 from botorch.fit import fit_gpytorch_mll  # pyright: ignore[reportUnknownVariableType]
 from botorch.models.pairwise_gp import PairwiseGP, PairwiseLaplaceMarginalLogLikelihood
 from botorch.models.transforms.input import Normalize
@@ -24,6 +26,13 @@ from engine.models import Candidate, HistoryEntry
 from engine.space import SPACE, Point, jnd_distance
 
 Pairing = Literal["free", "incumbent"]
+
+log = logging.getLogger(__name__)
+
+
+class FitFailedError(Exception):
+    """The history does not support a model fit (e.g. too few distinct Candidates)."""
+
 
 DTYPE = torch.float64
 # Raw model space: dB for gains, octaves (log2 Hz) for the presence centre.
@@ -96,9 +105,15 @@ def fit(history: list[HistoryEntry]) -> PairwiseGP:
     x, comparisons = training_data(history)
     model = PairwiseGP(x, comparisons, input_transform=Normalize(d=len(SPACE), bounds=BOUNDS))
     mll = PairwiseLaplaceMarginalLogLikelihood(model.likelihood, model)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        fit_gpytorch_mll(mll)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", OptimizationWarning)
+        try:
+            fit_gpytorch_mll(mll)
+        except (ModelFittingError, RuntimeError) as err:
+            raise FitFailedError(str(err)) from err
+    for w in caught:
+        if issubclass(w.category, OptimizationWarning):
+            log.warning("PairwiseGP fit did not fully converge: %s", w.message)
     model.eval()
     return model
 
@@ -122,6 +137,12 @@ def _incumbent(model: PairwiseGP, pool: torch.Tensor) -> torch.Tensor:
         if value is not None and acq(best.view(1, 1, -1)).item() > value.item():
             return best
     return refined.squeeze(0)
+
+
+def _farthest_first(pool: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
+    """Pool points ordered by normalised distance from x, farthest first."""
+    dist = ((pool - x) / (BOUNDS[1] - BOUNDS[0])).square().sum(dim=-1)
+    return pool[torch.argsort(dist, descending=True)]
 
 
 @dataclass(frozen=True)
@@ -156,7 +177,8 @@ def propose(history: list[HistoryEntry], seed: int, pairing: Pairing, s: float) 
             best, _ = optimize_acqf(acq, q=1)
             with torch.no_grad():
                 ranked = pool[acq(pool.unsqueeze(1)).argsort(descending=True)]
-            challengers = [best.squeeze(0), *ranked]
+            far = _farthest_first(pool, inc)
+            challengers = [best.squeeze(0), *ranked, *far]
             pairs = [(inc, c) for c in challengers]
         else:
             acq = AnalyticExpectedUtilityOfBestOption(model)
@@ -168,6 +190,9 @@ def propose(history: list[HistoryEntry], seed: int, pairing: Pairing, s: float) 
                 xs = torch.stack([top[i], top[j]], dim=1)
                 order = acq(xs).argsort(descending=True)
             pairs = [(best[0], best[1]), *((xs[k, 0], xs[k, 1]) for k in order)]
+            # Guaranteed fallback: the incumbent against the pool, farthest first.
+            far = _farthest_first(pool, inc)
+            pairs += [(inc, c) for c in far]
 
         a, b = _first_separated(pairs, s)
         return Proposal(a=a, b=b, incumbent=decode(inc))
