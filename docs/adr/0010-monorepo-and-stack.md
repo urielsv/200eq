@@ -1,0 +1,3 @@
+# pnpm monorepo: React + Vite web app, Python engine, offline pipeline
+
+One repository: `apps/web` (React + Vite + TypeScript, static, mobile-first, deployed to Vercel), `services/engine` (FastAPI + BoTorch, managed with uv, deployed to Cloud Run), `pipeline/` (offline Python jobs: AutoEQ ingest, Clip analysis, synthetic listeners). Tooling: Biome, Vitest, Playwright on the TypeScript side; Ruff, Pyright, pytest on the Python side; Lefthook + commitlint enforce Conventional Commits; GitHub Actions for CI. React + Vite was chosen over Next.js because the app needs no server rendering, and over Svelte for ecosystem and CV value.
