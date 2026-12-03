@@ -31,7 +31,10 @@ Answer = Literal["a", "b", "inaudible"]
 
 class HistoryEntry(ApiModel):
     """An answered Comparison. `incumbent` and `expectedImprovement` echo the response that
-    proposed this pair, so the stateless engine can apply the stopping rule (ADR-0008)."""
+    proposed this pair, so the stateless engine can apply the stopping rule (ADR-0008).
+
+    They are client-trusted: a Session is the listener's own data, and a client that omits
+    them simply runs to the cap. engineVersion pinning keeps stale clients out."""
 
     a: Candidate
     b: Candidate

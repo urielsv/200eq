@@ -132,6 +132,8 @@ def next_step(req: NextRequest) -> ComparisonResponse | ConvergedResponse:
         except gp.FitFailedError:
             fitted = None
 
+        if fitted is not None and should_stop(history, fitted.g, fitted.incumbent_point):
+            return _converged(history, fitted, "converged")
         if n >= CAP:
             return _converged(history, fitted, "cap")
         if fitted is None:
@@ -139,11 +141,7 @@ def next_step(req: NextRequest) -> ComparisonResponse | ConvergedResponse:
             a, b = _shuffle(seed, *warmup_pair(n))
             return ComparisonResponse(a=a, b=b)
 
-        incumbent = fitted.incumbent_point
-        if should_stop(history, fitted.g, incumbent):
-            return _converged(history, fitted, "converged")
-
-        inc = Candidate.model_validate(incumbent)
+        inc = Candidate.model_validate(fitted.incumbent_point)
         g = round(fitted.g, 6)
         if n in REPEATS:
             original = history[REPEATS[n]]

@@ -234,7 +234,8 @@ def insights(f: Fitted) -> dict[str, ParameterInsight]:
     kernel = f.model.covar_module.base_kernel  # pyright: ignore[reportAttributeAccessIssue,reportUnknownMemberType,reportUnknownVariableType]
     lengthscale: torch.Tensor = kernel.lengthscale.detach().reshape(-1)  # pyright: ignore[reportUnknownMemberType]
     span = BOUNDS[1] - BOUNDS[0]
-    inc = f.incumbent
+    # Measure around the rounded Profile the listener sees and exports.
+    inc = torch.tensor(encode(f.incumbent_point), dtype=DTYPE)
     out: dict[str, ParameterInsight] = {}
     for d, p in enumerate(SPACE):
         probs: list[float] = []

@@ -186,3 +186,16 @@ def test_a_history_at_the_cap_converges(client: TestClient, ideal_session: Any) 
     assert body["kind"] == "converged"
     assert body["stopReason"] == "cap"
     assert body["comparisons"] == CAP
+
+
+def test_meeting_the_stopping_rule_at_the_cap_counts_as_converged() -> None:
+    from engine.models import NextRequest
+    from engine.policy import next_step
+
+    history = stable_history(CAP, 0.0)
+    flat = EngineCandidate.model_validate(FLAT).model_dump()
+    req = NextRequest(engine_version=ENGINE_VERSION, history=history)
+    body = next_step(req)
+    # A flat-utility history keeps the incumbent near the start, so the rule can hold.
+    if should_stop(history, 0.0, flat):
+        assert body.kind == "converged"

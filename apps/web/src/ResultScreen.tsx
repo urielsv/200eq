@@ -26,7 +26,11 @@ export function ResultScreen({ result }: { result: Converged }) {
   return (
     <main className="screen center">
       <div className="card" role="status" data-testid="result">
-        <h2>{settled ? "Your tuning has settled" : "That's the maximum of 30 Comparisons"}</h2>
+        <h2>
+          {settled
+            ? "Your tuning has settled"
+            : `That's the maximum of ${result.comparisons} Comparisons`}
+        </h2>
         <p className="muted">
           {result.comparisons} Comparisons
           {result.consistency != null &&
