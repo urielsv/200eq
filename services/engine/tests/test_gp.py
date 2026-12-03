@@ -54,7 +54,7 @@ def session(
         )
         assert res.status_code == 200, res.text
         body = res.json()
-        if len(history) == n:
+        if len(history) == n or body["kind"] == "converged":
             break
         history.append({"a": body["a"], "b": body["b"], "answer": listener(body["a"], body["b"])})
     return history, body
@@ -105,7 +105,13 @@ def test_incumbent_approaches_a_consistent_listeners_ideal(client: TestClient) -
 
 @pytest.mark.perf
 def test_latency_at_40_comparisons_is_recorded(client: TestClient) -> None:
+    """Worst case: the largest accepted history, which fits the model and computes insights."""
     history, _ = session(client, bowl_listener, 39)
+    # Sessions end by the cap, so pad with re-answered pairs up to the 40-entry request limit.
+    heard = len(history)
+    while len(history) < 39:
+        e = history[len(history) % heard]
+        history.append({**e, "answer": bowl_listener(e["a"], e["b"])})
     payload = {"engineVersion": ENGINE_VERSION, "history": history}
     times: list[float] = []
     for _ in range(10):
