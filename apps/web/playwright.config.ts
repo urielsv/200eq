@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const ENGINE_PORT = 8000;
-const WEB_PORT = 5173;
+/** Override when the defaults are taken locally: E2E_ENGINE_PORT=8011 pnpm e2e */
+const ENGINE_PORT = Number(process.env.E2E_ENGINE_PORT ?? 8000);
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5173);
 
 /** Local runs can use an installed browser: PW_CHANNEL=chrome pnpm e2e */
 const channel = process.env.PW_CHANNEL;
@@ -29,6 +30,7 @@ export default defineConfig({
       command: `uv run uvicorn engine:create_app --factory --port ${ENGINE_PORT}`,
       cwd: "../..",
       url: `http://localhost:${ENGINE_PORT}/healthz`,
+      env: { ENGINE_CORS_ORIGINS: `http://localhost:${WEB_PORT}` },
       reuseExistingServer: !process.env.CI,
     },
     {
