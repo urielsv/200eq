@@ -30,9 +30,17 @@ Answer = Literal["a", "b", "inaudible"]
 
 
 class HistoryEntry(ApiModel):
+    """An answered Comparison. `incumbent` and `expectedImprovement` echo the response that
+    proposed this pair, so the stateless engine can apply the stopping rule (ADR-0008).
+
+    They are client-trusted: a Session is the listener's own data, and a client that omits
+    them simply runs to the cap. engineVersion pinning keeps stale clients out."""
+
     a: Candidate
     b: Candidate
     answer: Answer
+    incumbent: Candidate | None = None
+    expected_improvement: float | None = None
 
     @model_validator(mode="after")
     def _distinct(self) -> HistoryEntry:
@@ -55,6 +63,8 @@ class NextRequest(ApiModel):
 
 
 class ComparisonResponse(ApiModel):
+    """The next pair to play. Echo `incumbent` and `expectedImprovement` in its history entry."""
+
     kind: Literal["comparison"] = "comparison"
     a: Candidate
     b: Candidate
@@ -64,6 +74,45 @@ class ComparisonResponse(ApiModel):
     incumbent: Candidate | None = Field(
         default=None, description="Posterior-mean best Candidate; null during warm-up"
     )
+    expected_improvement: float | None = Field(
+        default=None, description="g: best challenger's expected improvement over the incumbent"
+    )
+
+
+class ParameterInsight(ApiModel):
+    confidence: float = Field(
+        ge=0, le=1, description="Probability the Profile value beats a 1-JND change"
+    )
+    lengthscale_jnd: float = Field(
+        description="Learned ARD lengthscale in JNDs; large means changes mattered little"
+    )
+
+
+class ProfileInsights(ApiModel):
+    bass_db: ParameterInsight
+    presence_db: ParameterInsight
+    presence_hz: ParameterInsight
+    treble_db: ParameterInsight
+    balance_db: ParameterInsight
+
+
+StopReason = Literal["converged", "cap"]
+
+
+class ConvergedResponse(ApiModel):
+    kind: Literal["converged"] = "converged"
+    profile: Candidate = Field(description="The Personal Layer: the posterior-mean argmax")
+    insights: ProfileInsights | None = Field(
+        default=None, description="Null only if the model could not be fitted"
+    )
+    consistency: float | None = Field(
+        default=None, ge=0, le=1, description="Agreement rate on repeated pairs; null if none"
+    )
+    stop_reason: StopReason
+    comparisons: int
+
+
+NextResponse = Annotated[ComparisonResponse | ConvergedResponse, Field(discriminator="kind")]
 
 
 class Health(ApiModel):

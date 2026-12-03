@@ -6,6 +6,8 @@ import logging
 import math
 import threading
 import warnings
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal, cast
 
@@ -26,6 +28,7 @@ from engine.models import Candidate, HistoryEntry
 from engine.space import SPACE, Point, jnd_distance
 
 Pairing = Literal["free", "incumbent"]
+Pair = tuple[torch.Tensor, torch.Tensor]
 
 log = logging.getLogger(__name__)
 
@@ -145,16 +148,7 @@ def _farthest_first(pool: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
     return pool[torch.argsort(dist, descending=True)]
 
 
-@dataclass(frozen=True)
-class Proposal:
-    a: Point
-    b: Point
-    incumbent: Point
-
-
-def _first_separated(
-    pairs: list[tuple[torch.Tensor, torch.Tensor]], s: float
-) -> tuple[Point, Point]:
+def _first_separated(pairs: list[Pair], s: float) -> tuple[Point, Point]:
     for x1, x2 in pairs:
         a, b = decode(x1), decode(x2)
         if jnd_distance(a, b) >= s:
@@ -162,37 +156,104 @@ def _first_separated(
     raise RuntimeError("no Candidate pair satisfies the separation constraint")
 
 
-def propose(history: list[HistoryEntry], seed: int, pairing: Pairing, s: float) -> Proposal:
+@contextmanager
+def seeded(seed: int) -> Generator[None]:
+    """Serialise model work and seed the global RNGs PairwiseGP and BoTorch draw from."""
     with _LOCK, warnings.catch_warnings():
         # A flat posterior (e.g. only Inaudible answers) legitimately has no non-zero EUBO.
         warnings.simplefilter("ignore", BadInitialCandidatesWarning)
         torch.manual_seed(seed % 2**63)  # pyright: ignore[reportUnknownMemberType]
         np.random.seed(seed % 2**32)
-        model = fit(history)
-        pool = _pool(seed)
-        inc = _incumbent(model, pool)
+        yield
 
-        if pairing == "incumbent":
-            acq = AnalyticExpectedUtilityOfBestOption(model, previous_winner=inc.unsqueeze(0))
-            best, _ = optimize_acqf(acq, q=1)
-            with torch.no_grad():
-                ranked = pool[acq(pool.unsqueeze(1)).argsort(descending=True)]
-            far = _farthest_first(pool, inc)
-            challengers = [best.squeeze(0), *ranked, *far]
-            pairs = [(inc, c) for c in challengers]
-        else:
-            acq = AnalyticExpectedUtilityOfBestOption(model)
-            best, _ = optimize_acqf(acq, q=2)
-            with torch.no_grad():
-                mean = PosteriorMean(model)(pool.unsqueeze(1))
-                top = pool[mean.argsort(descending=True)[:TOP_K]]
-                i, j = torch.triu_indices(TOP_K, TOP_K, offset=1)
-                xs = torch.stack([top[i], top[j]], dim=1)
-                order = acq(xs).argsort(descending=True)
-            pairs = [(best[0], best[1]), *((xs[k, 0], xs[k, 1]) for k in order)]
-            # Guaranteed fallback: the incumbent against the pool, farthest first.
-            far = _farthest_first(pool, inc)
-            pairs += [(inc, c) for c in far]
 
-        a, b = _first_separated(pairs, s)
-        return Proposal(a=a, b=b, incumbent=decode(inc))
+@dataclass(frozen=True)
+class Fitted:
+    model: PairwiseGP
+    pool: torch.Tensor
+    incumbent: torch.Tensor
+    challenger: torch.Tensor
+    """The EUBO-best single challenger against the incumbent."""
+    g: float
+    """Expected improvement of the best challenger over the incumbent (ADR-0008)."""
+
+    @property
+    def incumbent_point(self) -> Point:
+        return decode(self.incumbent)
+
+
+def fit_state(history: list[HistoryEntry], seed: int) -> Fitted:
+    """Fit the model and compute the incumbent and g. Call inside `seeded(seed)`."""
+    model = fit(history)
+    pool = _pool(seed)
+    inc = _incumbent(model, pool)
+    acq = AnalyticExpectedUtilityOfBestOption(model, previous_winner=inc.unsqueeze(0))
+    best, value = optimize_acqf(acq, q=1)
+    with torch.no_grad():
+        pool_values = acq(pool.unsqueeze(1))
+    g = max(float(pool_values.max().item()), float(value.item()) if value is not None else 0.0)
+    challenger = best.squeeze(0)
+    if value is None or float(value.item()) < float(pool_values.max().item()):
+        challenger = pool[pool_values.argmax()]
+    return Fitted(model=model, pool=pool, incumbent=inc, challenger=challenger, g=g)
+
+
+def choose_pair(f: Fitted, pairing: Pairing, s: float) -> tuple[Point, Point]:
+    """The next pair, at least `s` JNDs apart after rounding."""
+    model, pool, inc = f.model, f.pool, f.incumbent
+    far = _farthest_first(pool, inc)
+    if pairing == "incumbent":
+        acq = AnalyticExpectedUtilityOfBestOption(model, previous_winner=inc.unsqueeze(0))
+        with torch.no_grad():
+            ranked = pool[acq(pool.unsqueeze(1)).argsort(descending=True)]
+        pairs: list[Pair] = [(inc, c) for c in [f.challenger, *ranked, *far]]
+    else:
+        acq = AnalyticExpectedUtilityOfBestOption(model)
+        best, _ = optimize_acqf(acq, q=2)
+        with torch.no_grad():
+            mean = PosteriorMean(model)(pool.unsqueeze(1))
+            top = pool[mean.argsort(descending=True)[:TOP_K]]
+            i, j = torch.triu_indices(TOP_K, TOP_K, offset=1)
+            xs = torch.stack([top[i], top[j]], dim=1)
+            order = acq(xs).argsort(descending=True)
+        pairs = [(best[0], best[1]), *((xs[k, 0], xs[k, 1]) for k in order)]
+        # Guaranteed fallback: the incumbent against the pool, farthest first.
+        pairs += [(inc, c) for c in far]
+    return _first_separated(pairs, s)
+
+
+@dataclass(frozen=True)
+class ParameterInsight:
+    confidence: float
+    """Probability the Profile's value beats a 1-JND change, averaged over both directions."""
+    lengthscale_jnd: float
+    """ARD lengthscale in JNDs: large means the listener barely cared about this parameter."""
+
+
+def insights(f: Fitted) -> dict[str, ParameterInsight]:
+    kernel = f.model.covar_module.base_kernel  # pyright: ignore[reportAttributeAccessIssue,reportUnknownMemberType,reportUnknownVariableType]
+    lengthscale: torch.Tensor = kernel.lengthscale.detach().reshape(-1)  # pyright: ignore[reportUnknownMemberType]
+    span = BOUNDS[1] - BOUNDS[0]
+    # Measure around the rounded Profile the listener sees and exports.
+    inc = torch.tensor(encode(f.incumbent_point), dtype=DTYPE)
+    out: dict[str, ParameterInsight] = {}
+    for d, p in enumerate(SPACE):
+        probs: list[float] = []
+        for sign in (-1.0, 1.0):
+            moved = inc.clone()
+            moved[d] = moved[d] + sign * p.jnd  # raw space is in JND units (dB or octaves)
+            if not BOUNDS[0, d] <= moved[d] <= BOUNDS[1, d]:
+                continue
+            with torch.no_grad():
+                post = f.model.posterior(torch.stack([inc, moved]))
+                mean = post.mean.reshape(-1)  # pyright: ignore[reportAttributeAccessIssue,reportUnknownMemberType,reportUnknownVariableType]
+                cov = cast(torch.Tensor, post.covariance_matrix)  # pyright: ignore[reportAttributeAccessIssue,reportUnknownMemberType]
+            diff = float(mean[0] - mean[1])  # pyright: ignore[reportUnknownArgumentType]
+            var = float(cov[0, 0] + cov[1, 1] - 2 * cov[0, 1])
+            probs.append(0.5 * (1 + math.erf(diff / math.sqrt(max(var, 1e-12)) / math.sqrt(2))))
+        ls_jnd = float(lengthscale[d] * span[d]) / p.jnd
+        out[p.name] = ParameterInsight(
+            confidence=round(sum(probs) / len(probs), 3) if probs else 0.5,
+            lengthscale_jnd=round(ls_jnd, 2),
+        )
+    return out

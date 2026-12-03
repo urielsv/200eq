@@ -251,3 +251,29 @@ button:disabled {
   font-size: 1rem;
   font-weight: 500;
 }
+
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.result-table th,
+.result-table td {
+  text-align: left;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.result-table thead th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.result-table tbody th {
+  font-weight: 500;
+}
+.result-table td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

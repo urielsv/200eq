@@ -9,11 +9,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from engine import problems
-from engine.models import ComparisonResponse, Health, NextRequest
-from engine.policy import next_comparison as choose_next
+from engine.models import Health, NextRequest, NextResponse
+from engine.policy import next_step
 from engine.problems import PROBLEM_JSON, ProblemError
 
-ENGINE_VERSION = "0.2.0"
+ENGINE_VERSION = "0.3.0"
 DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 
 _PROBLEM: dict[str, Any] = {"content": {PROBLEM_JSON: {}}}
@@ -39,7 +39,7 @@ def create_app() -> FastAPI:
         response_model_by_alias=True,
         responses={409: {"description": "Unknown engineVersion", **_PROBLEM}, 422: _PROBLEM},
     )
-    def next_comparison(req: NextRequest) -> ComparisonResponse:  # pyright: ignore[reportUnusedFunction]
+    def next_comparison(req: NextRequest) -> NextResponse:  # pyright: ignore[reportUnusedFunction]
         if req.engine_version != ENGINE_VERSION:
             raise ProblemError(
                 409,
@@ -47,6 +47,6 @@ def create_app() -> FastAPI:
                 "/problems/engine-version-mismatch",
                 engineVersion=ENGINE_VERSION,
             )
-        return choose_next(req)
+        return next_step(req)
 
     return app

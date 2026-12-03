@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEngineClient, EngineError } from "./client";
+import { answerEntry, createEngineClient, EngineError } from "./client";
 
 const pair = {
   kind: "comparison",
@@ -65,5 +65,31 @@ describe("engine client", () => {
     const err = await engine.health().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(EngineError);
     expect((err as EngineError).status).toBe(200);
+  });
+});
+
+describe("answerEntry", () => {
+  it("records the pair and answer", () => {
+    expect(answerEntry({ ...pair, kind: "comparison" }, "b")).toEqual({
+      a: pair.a,
+      b: pair.b,
+      answer: "b",
+    });
+  });
+
+  it("echoes the engine's diagnostics so the stateless engine can apply its stopping rule", () => {
+    const withDiagnostics = {
+      ...pair,
+      kind: "comparison" as const,
+      incumbent: pair.a,
+      expectedImprovement: 0.12,
+    };
+    expect(answerEntry(withDiagnostics, "inaudible")).toEqual({
+      a: pair.a,
+      b: pair.b,
+      answer: "inaudible",
+      incumbent: pair.a,
+      expectedImprovement: 0.12,
+    });
   });
 });

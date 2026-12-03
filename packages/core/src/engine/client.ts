@@ -4,7 +4,10 @@ type Schemas = components["schemas"];
 export type Candidate = Schemas["Candidate"];
 export type Answer = Schemas["HistoryEntry"]["answer"];
 export type HistoryEntry = Schemas["HistoryEntry"];
-export type NextResponse = Schemas["ComparisonResponse"];
+export type Comparison = Schemas["ComparisonResponse"];
+export type Converged = Schemas["ConvergedResponse"];
+export type NextResponse = Comparison | Converged;
+export type ProfileInsights = Schemas["ProfileInsights"];
 export type Health = Schemas["Health"];
 
 export interface Problem {
@@ -64,4 +67,12 @@ export function createEngineClient(baseUrl: string, fetchImpl: typeof fetch = fe
         body: JSON.stringify({ engineVersion, history }),
       }),
   };
+}
+
+/** The history entry for an answered Comparison, echoing the engine's diagnostics. */
+export function answerEntry(pair: Comparison, answer: Answer): HistoryEntry {
+  const entry: HistoryEntry = { a: pair.a, b: pair.b, answer };
+  if (pair.incumbent) entry.incumbent = pair.incumbent;
+  if (pair.expectedImprovement != null) entry.expectedImprovement = pair.expectedImprovement;
+  return entry;
 }

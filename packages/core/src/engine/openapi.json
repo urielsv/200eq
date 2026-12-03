@@ -53,12 +53,25 @@
       },
       "ComparisonResponse": {
         "additionalProperties": false,
+        "description": "The next pair to play. Echo `incumbent` and `expectedImprovement` in its history entry.",
         "properties": {
           "a": {
             "$ref": "#/components/schemas/Candidate"
           },
           "b": {
             "$ref": "#/components/schemas/Candidate"
+          },
+          "expectedImprovement": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "g: best challenger's expected improvement over the incumbent",
+            "title": "Expectedimprovement"
           },
           "incumbent": {
             "anyOf": [
@@ -95,6 +108,65 @@
           "b"
         ],
         "title": "ComparisonResponse",
+        "type": "object"
+      },
+      "ConvergedResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "comparisons": {
+            "title": "Comparisons",
+            "type": "integer"
+          },
+          "consistency": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Agreement rate on repeated pairs; null if none",
+            "title": "Consistency"
+          },
+          "insights": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileInsights"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null only if the model could not be fitted"
+          },
+          "kind": {
+            "const": "converged",
+            "default": "converged",
+            "title": "Kind",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Candidate",
+            "description": "The Personal Layer: the posterior-mean argmax"
+          },
+          "stopReason": {
+            "enum": [
+              "converged",
+              "cap"
+            ],
+            "title": "Stopreason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "stopReason",
+          "comparisons"
+        ],
+        "title": "ConvergedResponse",
         "type": "object"
       },
       "EngineConfig": {
@@ -136,6 +208,7 @@
       },
       "HistoryEntry": {
         "additionalProperties": false,
+        "description": "An answered Comparison. `incumbent` and `expectedImprovement` echo the response that\nproposed this pair, so the stateless engine can apply the stopping rule (ADR-0008).\n\nThey are client-trusted: a Session is the listener's own data, and a client that omits\nthem simply runs to the cap. engineVersion pinning keeps stale clients out.",
         "properties": {
           "a": {
             "$ref": "#/components/schemas/Candidate"
@@ -151,6 +224,27 @@
           },
           "b": {
             "$ref": "#/components/schemas/Candidate"
+          },
+          "expectedImprovement": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectedimprovement"
+          },
+          "incumbent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Candidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -189,12 +283,64 @@
         ],
         "title": "NextRequest",
         "type": "object"
+      },
+      "ParameterInsight": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "description": "Probability the Profile value beats a 1-JND change",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "lengthscaleJnd": {
+            "description": "Learned ARD lengthscale in JNDs; large means changes mattered little",
+            "title": "Lengthscalejnd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "confidence",
+          "lengthscaleJnd"
+        ],
+        "title": "ParameterInsight",
+        "type": "object"
+      },
+      "ProfileInsights": {
+        "additionalProperties": false,
+        "properties": {
+          "balanceDb": {
+            "$ref": "#/components/schemas/ParameterInsight"
+          },
+          "bassDb": {
+            "$ref": "#/components/schemas/ParameterInsight"
+          },
+          "presenceDb": {
+            "$ref": "#/components/schemas/ParameterInsight"
+          },
+          "presenceHz": {
+            "$ref": "#/components/schemas/ParameterInsight"
+          },
+          "trebleDb": {
+            "$ref": "#/components/schemas/ParameterInsight"
+          }
+        },
+        "required": [
+          "bassDb",
+          "presenceDb",
+          "presenceHz",
+          "trebleDb",
+          "balanceDb"
+        ],
+        "title": "ProfileInsights",
+        "type": "object"
       }
     }
   },
   "info": {
     "title": "200eq engine",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -234,7 +380,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ComparisonResponse"
+                  "discriminator": {
+                    "mapping": {
+                      "comparison": "#/components/schemas/ComparisonResponse",
+                      "converged": "#/components/schemas/ConvergedResponse"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ComparisonResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConvergedResponse"
+                    }
+                  ],
+                  "title": "Response Next Comparison V1 Next Post"
                 }
               }
             },
